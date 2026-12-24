@@ -1,52 +1,54 @@
 use crate::ast::{Expr, Statement};
+use crate::err::SoraError;
 use crate::token::{Delimiter, Keyword, Operator, Token};
 
-fn parse_primary(tokens: &[Token], pos: &mut usize) -> Expr {
+fn parse_primary(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
     match tokens.get(*pos) {
         Some(Token::Number(n)) => {
             *pos += 1;
-            Expr::Number(*n)
+            Ok(Expr::Number(*n))
         }
 
         Some(Token::Delimiter(Delimiter::LeftParen)) => {
             *pos += 1;
 
-            let expr = parse_expression(tokens, pos);
+            let expr = parse_expression(tokens, pos)?;
 
             match tokens.get(*pos) {
                 Some(Token::Delimiter(Delimiter::RightParen)) => {
                     *pos += 1;
+                    Ok(())
                 }
-                _ => panic!("Expected closing parenthesis"),
-            }
+                _ => Err(SoraError::ExpectedClosingParenthesis),
+            }?;
 
-            expr
+            Ok(expr)
         }
 
         Some(Token::Identifier(s)) => {
             *pos += 1;
-            Expr::Variable(s.clone())
+            Ok(Expr::Variable(s.clone()))
         }
 
-        _ => panic!("Expected a primary expression"),
+        _ => Err(SoraError::ExpectedExpression),
     }
 }
 
-fn parse_term(tokens: &[Token], pos: &mut usize) -> Expr {
-    let mut left = parse_primary(tokens, pos);
+fn parse_term(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
+    let mut left = parse_primary(tokens, pos)?;
 
     loop {
         match tokens.get(*pos) {
             Some(Token::Operator(Operator::Star)) => {
                 *pos += 1;
-                let right = parse_primary(tokens, pos);
+                let right = parse_primary(tokens, pos)?;
 
                 left = Expr::Multiply(Box::new(left), Box::new(right));
             }
 
             Some(Token::Operator(Operator::Slash)) => {
                 *pos += 1;
-                let right = parse_primary(tokens, pos);
+                let right = parse_primary(tokens, pos)?;
 
                 left = Expr::Divide(Box::new(left), Box::new(right));
             }
@@ -55,24 +57,24 @@ fn parse_term(tokens: &[Token], pos: &mut usize) -> Expr {
         }
     }
 
-    left
+    Ok(left)
 }
 
-fn parse_expression(tokens: &[Token], pos: &mut usize) -> Expr {
-    let mut left = parse_term(tokens, pos);
+fn parse_expression(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
+    let mut left = parse_term(tokens, pos)?;
 
     loop {
         match tokens.get(*pos) {
             Some(Token::Operator(Operator::Plus)) => {
                 *pos += 1;
-                let right = parse_term(tokens, pos);
+                let right = parse_term(tokens, pos)?;
 
                 left = Expr::Add(Box::new(left), Box::new(right));
             }
 
             Some(Token::Operator(Operator::Minus)) => {
                 *pos += 1;
-                let right = parse_term(tokens, pos);
+                let right = parse_term(tokens, pos)?;
 
                 left = Expr::Subtract(Box::new(left), Box::new(right));
             }
@@ -81,10 +83,10 @@ fn parse_expression(tokens: &[Token], pos: &mut usize) -> Expr {
         }
     }
 
-    left
+    Ok(left)
 }
 
-pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Statement {
+pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<Statement, SoraError> {
     match tokens.get(*pos) {
         Some(Token::Keyword(Keyword::Let)) => {
             *pos += 1;
@@ -94,22 +96,22 @@ pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Statement {
                     *pos += 1;
                     s.clone()
                 }
-                _ => panic!("Expected identifier."),
+                _ => return Err(SoraError::ExpectedIdentifier),
             };
 
             match tokens.get(*pos) {
                 Some(Token::Operator(Operator::Equals)) => {
                     *pos += 1;
-                    let expr = parse_expression(tokens, pos);
-                    Statement::Let { name, value: expr }
+                    let expr = parse_expression(tokens, pos)?;
+                    Ok(Statement::Let { name, value: expr })
                 }
-                _ => panic!("Expected equals"),
+                _ => Err(SoraError::ExpectedEquals),
             }
         }
 
         _ => {
-            let expr = parse_expression(tokens, pos);
-            Statement::Expression(expr)
+            let expr = parse_expression(tokens, pos)?;
+            Ok(Statement::Expression(expr))
         }
     }
 }
@@ -122,9 +124,9 @@ mod tests {
 
     #[test]
     fn test_let_statement() {
-        let tokens = tokenize("let mass = 2 + 3 * 4");
+        let tokens = tokenize("let mass = 2 + 3 * 4").unwrap();
         let mut pos = 0;
-        let statement = parse_statement(&tokens, &mut pos);
+        let statement = parse_statement(&tokens, &mut pos).unwrap();
 
         assert_eq!(
             statement,
@@ -144,10 +146,10 @@ mod tests {
 
     #[test]
     fn test_expression_statement() {
-        let tokens = tokenize("mass * 4");
+        let tokens = tokenize("mass * 4").unwrap();
         let mut pos = 0;
         assert_eq!(
-            parse_statement(&tokens, &mut pos),
+            parse_statement(&tokens, &mut pos).unwrap(),
             Statement::Expression(Expr::Multiply(
                 Box::new(Expr::Variable(Identifier("mass".to_string()))),
                 Box::new(Expr::Number(4.0)),
@@ -159,10 +161,10 @@ mod tests {
     #[test]
     fn test_statement_shared_cursor() {
         // Test cursor reuse only; statement separator rules are not implemented.
-        let tokens = tokenize("let mass = 5\nlet velocity = 10");
+        let tokens = tokenize("let mass = 5\nlet velocity = 10").unwrap();
         let mut pos = 0;
         assert_eq!(
-            parse_statement(&tokens, &mut pos),
+            parse_statement(&tokens, &mut pos).unwrap(),
             Statement::Let {
                 name: Identifier("mass".to_string()),
                 value: Expr::Number(5.0),
@@ -170,7 +172,7 @@ mod tests {
         );
         assert_eq!(pos, 4);
         assert_eq!(
-            parse_statement(&tokens, &mut pos),
+            parse_statement(&tokens, &mut pos).unwrap(),
             Statement::Let {
                 name: Identifier("velocity".to_string()),
                 value: Expr::Number(10.0),
@@ -180,23 +182,29 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "Expected identifier.")]
     fn test_let_missing_identifier() {
         let mut pos = 0;
-        parse_statement(&tokenize("let = 5"), &mut pos);
+        assert!(matches!(
+            parse_statement(&tokenize("let = 5").unwrap(), &mut pos),
+            Err(SoraError::ExpectedIdentifier)
+        ));
     }
 
     #[test]
-    #[should_panic(expected = "Expected equals")]
     fn test_let_missing_equals() {
         let mut pos = 0;
-        parse_statement(&tokenize("let mass 5"), &mut pos);
+        assert!(matches!(
+            parse_statement(&tokenize("let mass 5").unwrap(), &mut pos),
+            Err(SoraError::ExpectedEquals)
+        ));
     }
 
     #[test]
-    #[should_panic(expected = "Expected a primary expression")]
     fn test_let_missing_initializer() {
         let mut pos = 0;
-        parse_statement(&tokenize("let mass ="), &mut pos);
+        assert!(matches!(
+            parse_statement(&tokenize("let mass =").unwrap(), &mut pos),
+            Err(SoraError::ExpectedExpression)
+        ));
     }
 }

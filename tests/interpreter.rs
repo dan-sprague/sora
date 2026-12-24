@@ -1,35 +1,34 @@
-use sora::interpret;
+use sora::{interpret, SoraError};
 use std::collections::HashMap;
-use std::panic::{catch_unwind, AssertUnwindSafe};
 
-fn interpret_expression(source: &str) -> f64 {
-    interpret(&mut HashMap::new(), source).expect("Expected a numerical result")
+fn interpret_expression(source: &str) -> Result<Option<f64>, SoraError> {
+    interpret(&mut HashMap::new(), source)
 }
 
 // Interpreter tests
 
 #[test]
 fn test_precedence() {
-    assert_eq!(interpret_expression("2 + 3 * 4"), 14.0);
+    assert_eq!(interpret_expression("2 + 3 * 4"), Ok(Some(14.0)));
 }
 
 #[test]
 fn test_associativity() {
-    assert_eq!(interpret_expression("8 / 4 / 2"), 1.0);
-    assert_eq!(interpret_expression("8 - 3 - 2"), 3.0);
+    assert_eq!(interpret_expression("8 / 4 / 2"), Ok(Some(1.0)));
+    assert_eq!(interpret_expression("8 - 3 - 2"), Ok(Some(3.0)));
 }
 
 #[test]
 fn test_parentheses() {
-    assert_eq!(interpret_expression("(2 + 3) * 4"), 20.0);
-    assert_eq!(interpret_expression("2 * (3 + 4)"), 14.0);
+    assert_eq!(interpret_expression("(2 + 3) * 4"), Ok(Some(20.0)));
+    assert_eq!(interpret_expression("2 * (3 + 4)"), Ok(Some(14.0)));
 }
 
 #[test]
 fn test_nested_parentheses() {
-    assert_eq!(interpret_expression("2 * (3 + (4 * 5))"), 46.0);
-    assert_eq!(interpret_expression("((2 + 3) * (4 - 1))"), 15.0);
-    assert_eq!(interpret_expression("(((2)))"), 2.0);
+    assert_eq!(interpret_expression("2 * (3 + (4 * 5))"), Ok(Some(46.0)));
+    assert_eq!(interpret_expression("((2 + 3) * (4 - 1))"), Ok(Some(15.0)));
+    assert_eq!(interpret_expression("(((2)))"), Ok(Some(2.0)));
 }
 
 // Variable tests
@@ -40,51 +39,44 @@ fn test_variable_expression() {
     env.insert("mass".to_string(), 5.0);
     env.insert("velocity".to_string(), 10.0);
 
-    assert_eq!(interpret(&mut env, "mass * velocity + 2"), Some(52.0));
+    assert_eq!(interpret(&mut env, "mass * velocity + 2"), Ok(Some(52.0)));
 }
 
 #[test]
-#[should_panic(expected = "Undefined variable: mass")]
 fn test_undefined_variable() {
-    interpret(&mut HashMap::new(), "mass * 2");
+    assert_eq!(interpret_expression("mass * 2"), Err(SoraError::UndefinedVariable("mass".to_string())));
 }
 
 // Syntax error tests
 
 #[test]
-#[should_panic(expected = "Expected a primary expression")]
 fn test_missing_operand() {
-    interpret_expression("2 +");
+    assert_eq!(interpret_expression("2 +"), Err(SoraError::ExpectedExpression));
 }
 
 #[test]
-#[should_panic(expected = "Expected closing parenthesis")]
 fn test_missing_rightparen() {
-    interpret_expression("(2 + 3");
+    assert_eq!(interpret_expression("(2 + 3"), Err(SoraError::ExpectedClosingParenthesis));
 }
 
 #[test]
-#[should_panic(expected = "Expected a primary expression")]
 fn test_front_rightparen() {
-    interpret_expression(")2 + 3");
+    assert_eq!(interpret_expression(")2 + 3"), Err(SoraError::ExpectedExpression));
 }
 
 #[test]
-#[should_panic(expected = "Invalid expression.")]
 fn test_dangling_rightparen() {
-    interpret_expression("2 + 3)");
+    assert_eq!(interpret_expression("2 + 3)"), Err(SoraError::UnexpectedTrailingTokens));
 }
 
 #[test]
-#[should_panic(expected = "Invalid expression.")]
 fn test_trailing_tokens() {
-    interpret_expression("2 + 3 4");
+    assert_eq!(interpret_expression("2 + 3 4"), Err(SoraError::UnexpectedTrailingTokens));
 }
 
 #[test]
-#[should_panic(expected = "Expected a primary expression")]
 fn test_empty_input() {
-    interpret_expression("");
+    assert_eq!(interpret_expression(""), Err(SoraError::ExpectedExpression));
 }
 
 // Statement execution tests
@@ -92,47 +84,47 @@ fn test_empty_input() {
 #[test]
 fn test_declaration_stores_evaluated_value() {
     let mut env = HashMap::new();
-    assert_eq!(interpret(&mut env, "let mass = 2 + 3 * 4"), None);
+    assert_eq!(interpret(&mut env, "let mass = 2 + 3 * 4"), Ok(None));
     assert_eq!(env.get("mass"), Some(&14.0));
 }
 
 #[test]
 fn test_persistent_environment() {
     let mut env = HashMap::new();
-    assert_eq!(interpret(&mut env, "let mass = 5.0"), None);
-    assert_eq!(interpret(&mut env, "let velocity = 10.0"), None);
-    assert_eq!(interpret(&mut env, "mass * velocity"), Some(50.0));
+    assert_eq!(interpret(&mut env, "let mass = 5.0"), Ok(None));
+    assert_eq!(interpret(&mut env, "let velocity = 10.0"), Ok(None));
+    assert_eq!(interpret(&mut env, "mass * velocity"), Ok(Some(50.0)));
 }
 
 #[test]
 fn test_dependent_declaration() {
     let mut env = HashMap::new();
-    interpret(&mut env, "let mass = 5");
-    interpret(&mut env, "let velocity = 10");
-    assert_eq!(interpret(&mut env, "let momentum = mass * velocity"), None);
-    assert_eq!(interpret(&mut env, "momentum / 2"), Some(25.0));
+    interpret(&mut env, "let mass = 5").unwrap();
+    interpret(&mut env, "let velocity = 10").unwrap();
+    assert_eq!(interpret(&mut env, "let momentum = mass * velocity"), Ok(None));
+    assert_eq!(interpret(&mut env, "momentum / 2"), Ok(Some(25.0)));
 }
 
 #[test]
 fn test_invalid_declaration_does_not_modify_environment() {
     let mut env = HashMap::new();
-    interpret(&mut env, "let mass = 5");
+    interpret(&mut env, "let mass = 5").unwrap();
     let before = env.clone();
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        interpret(&mut env, "let mass = 10 20")
-    }));
-    assert!(result.is_err());
+    assert_eq!(
+        interpret(&mut env, "let mass = 10 20"),
+        Err(SoraError::UnexpectedTrailingTokens)
+    );
     assert_eq!(env, before);
 }
 
 #[test]
 fn test_failed_initializer_does_not_modify_environment() {
     let mut env = HashMap::new();
-    interpret(&mut env, "let mass = 5");
+    interpret(&mut env, "let mass = 5").unwrap();
     let before = env.clone();
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        interpret(&mut env, "let mass = unknown * 2")
-    }));
-    assert!(result.is_err());
+    assert_eq!(
+        interpret(&mut env, "let mass = unknown * 2"),
+        Err(SoraError::UndefinedVariable("unknown".to_string()))
+    );
     assert_eq!(env, before);
 }
