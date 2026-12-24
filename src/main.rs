@@ -1,6 +1,6 @@
 use std::iter::Peekable;
 use std::str::Chars;
-
+use std::collections::HashMap;
 // ============================================================
 // Tokens
 // ============================================================
@@ -45,6 +45,8 @@ enum Expr {
     Subtract(Box<Expr>, Box<Expr>),
     Multiply(Box<Expr>, Box<Expr>),
     Divide(Box<Expr>, Box<Expr>),
+    Variable(String)
+
 }
 
 // ============================================================
@@ -159,6 +161,11 @@ fn parse_primary(tokens: &[Token], pos: &mut usize) -> Expr {
             expr
         }
 
+        Some(Token::Identifier(s)) => {
+            *pos += 1;
+            Expr::Variable(s.clone())
+        }
+
         _ => panic!("Expected a primary expression"),
     }
 }
@@ -242,13 +249,17 @@ fn parse(tokens: &[Token]) -> Expr {
 // Evaluator
 // ============================================================
 
-fn evaluate(expr: &Expr) -> f64 {
+fn evaluate(env: &HashMap<String,f64>,expr: &Expr) -> f64 {
     match expr {
         Expr::Number(n) => *n,
-        Expr::Add(left, right) => evaluate(left) + evaluate(right),
-        Expr::Subtract(left, right) => evaluate(left) - evaluate(right),
-        Expr::Multiply(left, right) => evaluate(left) * evaluate(right),
-        Expr::Divide(left, right) => evaluate(left) / evaluate(right),
+        Expr::Add(left, right) => evaluate(env,left) + evaluate(env,right),
+        Expr::Subtract(left, right) => evaluate(env,left) - evaluate(env,right),
+        Expr::Multiply(left, right) => evaluate(env,left) * evaluate(env,right),
+        Expr::Divide(left, right) => evaluate(env,left) / evaluate(env,right),
+        Expr::Variable(name) => match env.get(name) {
+            Some(value) => *value,
+            None => panic!("Undefined variable: {}", name),
+        },
     }
 }
 
@@ -256,15 +267,17 @@ fn evaluate(expr: &Expr) -> f64 {
 // Interpreter
 // ============================================================
 
-fn interpret(source: &str) -> f64 {
+fn interpret(env: &HashMap<String,f64>,source: &str) -> f64 {
     let tokens = tokenize(source);
     let expr = parse(&tokens);
 
-    evaluate(&expr)
+
+    evaluate(env,&expr)
 }
 
 fn main() {
-    println!("{}", interpret("2 + 3 * 4"));
+    let env: HashMap<String,f64> = HashMap::new();
+    println!("{}", interpret(&env,"2 + 3 * 4"));
     println!("{:?}", tokenize("let mass12 = 2.5"));
 }
 
@@ -275,6 +288,10 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn interpret_expression(source: &str) -> f64 {
+        interpret(&HashMap::new(), source)
+    }
 
     // Lexer tests
 
@@ -364,26 +381,43 @@ mod tests {
 
     #[test]
     fn test_precedence() {
-        assert_eq!(interpret("2 + 3 * 4"), 14.0);
+        assert_eq!(interpret_expression("2 + 3 * 4"), 14.0);
     }
 
     #[test]
     fn test_associativity() {
-        assert_eq!(interpret("8 / 4 / 2"), 1.0);
-        assert_eq!(interpret("8 - 3 - 2"), 3.0);
+        assert_eq!(interpret_expression("8 / 4 / 2"), 1.0);
+        assert_eq!(interpret_expression("8 - 3 - 2"), 3.0);
     }
 
     #[test]
     fn test_parentheses() {
-        assert_eq!(interpret("(2 + 3) * 4"), 20.0);
-        assert_eq!(interpret("2 * (3 + 4)"), 14.0);
+        assert_eq!(interpret_expression("(2 + 3) * 4"), 20.0);
+        assert_eq!(interpret_expression("2 * (3 + 4)"), 14.0);
     }
 
     #[test]
     fn test_nested_parentheses() {
-        assert_eq!(interpret("2 * (3 + (4 * 5))"), 46.0);
-        assert_eq!(interpret("((2 + 3) * (4 - 1))"), 15.0);
-        assert_eq!(interpret("(((2)))"), 2.0);
+        assert_eq!(interpret_expression("2 * (3 + (4 * 5))"), 46.0);
+        assert_eq!(interpret_expression("((2 + 3) * (4 - 1))"), 15.0);
+        assert_eq!(interpret_expression("(((2)))"), 2.0);
+    }
+
+    // Variable tests
+
+    #[test]
+    fn test_variable_expression() {
+        let mut env = HashMap::new();
+        env.insert("mass".to_string(), 5.0);
+        env.insert("velocity".to_string(), 10.0);
+
+        assert_eq!(interpret(&env, "mass * velocity + 2"), 52.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "Undefined variable: mass")]
+    fn test_undefined_variable() {
+        interpret(&HashMap::new(), "mass * 2");
     }
 
     // Syntax error tests
@@ -391,36 +425,36 @@ mod tests {
     #[test]
     #[should_panic(expected = "Expected a primary expression")]
     fn test_missing_operand() {
-        interpret("2 +");
+        interpret_expression("2 +");
     }
 
     #[test]
     #[should_panic(expected = "Expected closing parenthesis")]
     fn test_missing_rightparen() {
-        interpret("(2 + 3");
+        interpret_expression("(2 + 3");
     }
 
     #[test]
     #[should_panic(expected = "Expected a primary expression")]
     fn test_front_rightparen() {
-        interpret(")2 + 3");
+        interpret_expression(")2 + 3");
     }
 
     #[test]
     #[should_panic(expected = "Invalid expression.")]
     fn test_dangling_rightparen() {
-        interpret("2 + 3)");
+        interpret_expression("2 + 3)");
     }
 
     #[test]
     #[should_panic(expected = "Invalid expression.")]
     fn test_trailing_tokens() {
-        interpret("2 + 3 4");
+        interpret_expression("2 + 3 4");
     }
 
     #[test]
     #[should_panic(expected = "Expected a primary expression")]
     fn test_empty_input() {
-        interpret("");
+        interpret_expression("");
     }
 }
