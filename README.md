@@ -14,6 +14,14 @@ Right now just a little exercise in ASTs and writing a calculator, but here is t
 - Numerically aware compiler diagnostics.
 - Rust-quality editor tooling and static analysis.
 
+| Capability | Inspiration |
+|---|---|
+| Package loading | R |
+| Interactive exploration | Julia |
+| User-written numerical performance | Julia / Fortran |
+| Memory safety | Rust |
+| Compilation and distribution | Rust |
+
 
 ### The Vision
 
