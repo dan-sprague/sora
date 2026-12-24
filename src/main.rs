@@ -1,10 +1,26 @@
 use sora::interpret;
 use std::collections::HashMap;
+use std::io::{self, Write};
 
 fn main() {
     let mut env = HashMap::new();
 
-    println!("{:?}", interpret(&mut env, "let mass = 5.0"));
-    println!("{:?}", interpret(&mut env, "let velocity = 10.0"));
-    println!("{:?}", interpret(&mut env, "mass * velocity"));
+    loop {
+        print!("sora> ");
+        io::stdout().flush().unwrap();
+
+        let mut input = String::new();
+        let bytes_read = io::stdin().read_line(&mut input).unwrap();
+
+        if bytes_read == 0 {
+            break;
+        } 
+
+        let val = interpret(&mut env, &input);
+        match val {
+            Ok(Some(value)) => println!("{}", value),
+            Ok(None) => (),
+            Err(error) => println!("Error: {:?}", error),
+        }
+    }
 }
