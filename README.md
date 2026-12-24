@@ -39,8 +39,8 @@ end
 fn gravity(r, μ) = -μ * r / sum(r .^ 2)^1.5
 
 fn simulate(o: Orbit, Δt, n)
-    let mut r = o.r₀
-    let mut v = o.v₀
+    let r = o.r₀
+    let v = o.v₀
     let path = zeros(n, 2)
     for i in 1:n
         let a = gravity(r, o.μ)
@@ -77,7 +77,7 @@ let results = read_csv("experiments.csv")
 #### Effortless cpu<->gpu compute on ordinary functions
 ```sora
 fn escape(z: Complex<f32>, c: Complex<f32>) -> i32
-    let mut w = z
+    let w = z
     for k in 1:256
         if abs2(w) > 4.0
             return k

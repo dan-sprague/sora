@@ -49,6 +49,16 @@ enum Expr {
 
 }
 
+#[derive(Debug)]
+enum Statement {
+    Let {
+        name: String,
+        value: Expr
+    },
+    Expression(Expr)
+}
+
+
 // ============================================================
 // Lexer
 // ============================================================
@@ -232,6 +242,10 @@ fn parse_expression(tokens: &[Token], pos: &mut usize) -> Expr {
     }
 
     left
+}
+
+fn parse_statement(tokens: &[Token]) -> Statement {
+    
 }
 
 fn parse(tokens: &[Token]) -> Expr {
