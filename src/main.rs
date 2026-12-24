@@ -1,14 +1,17 @@
+use std::collections::HashMap;
 use std::iter::Peekable;
 use std::str::Chars;
-use std::collections::HashMap;
+
 // ============================================================
 // Tokens
 // ============================================================
+#[derive(Debug, PartialEq, Clone)]
+struct Identifier(String);
 
 #[derive(Debug, PartialEq)]
 enum Token {
     Number(f64),
-    Identifier(String),
+    Identifier(Identifier),
     Keyword(Keyword),
     Operator(Operator),
     Delimiter(Delimiter),
@@ -38,26 +41,24 @@ enum Delimiter {
 // Abstract syntax tree
 // ============================================================
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 enum Expr {
     Number(f64),
     Add(Box<Expr>, Box<Expr>),
     Subtract(Box<Expr>, Box<Expr>),
     Multiply(Box<Expr>, Box<Expr>),
     Divide(Box<Expr>, Box<Expr>),
-    Variable(String)
-
+    Variable(Identifier),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 enum Statement {
     Let {
-        name: String,
-        value: Expr
+        name: Identifier,
+        value: Expr,
     },
-    Expression(Expr)
+    Expression(Expr),
 }
-
 
 // ============================================================
 // Lexer
@@ -105,7 +106,7 @@ fn scan_identifier(first: char, chars: &mut Peekable<Chars<'_>>) -> Token {
 
     match identifier.as_str() {
         "let" => Token::Keyword(Keyword::Let),
-        _ => Token::Identifier(identifier),
+        _ => Token::Identifier(Identifier(identifier)),
     }
 }
 
@@ -244,8 +245,34 @@ fn parse_expression(tokens: &[Token], pos: &mut usize) -> Expr {
     left
 }
 
-fn parse_statement(tokens: &[Token]) -> Statement {
-    
+fn parse_statement(tokens: &[Token], pos: &mut usize) -> Statement {
+    match tokens.get(*pos) {
+        Some(Token::Keyword(Keyword::Let)) => {
+            *pos += 1;
+
+            let name = match tokens.get(*pos) {
+                Some(Token::Identifier(s)) => {
+                    *pos += 1;
+                    s.clone()
+                }
+                _ => panic!("Expected identifier."),
+            };
+
+            match tokens.get(*pos) {
+                Some(Token::Operator(Operator::Equals)) => {
+                    *pos += 1;
+                    let expr = parse_expression(tokens, pos);
+                    Statement::Let { name, value: expr }
+                }
+                _ => panic!("Expected equals"),
+            }
+        }
+
+        _ => {
+            let expr = parse_expression(tokens, pos);
+            Statement::Expression(expr)
+        }
+    }
 }
 
 fn parse(tokens: &[Token]) -> Expr {
@@ -263,17 +290,28 @@ fn parse(tokens: &[Token]) -> Expr {
 // Evaluator
 // ============================================================
 
-fn evaluate(env: &HashMap<String,f64>,expr: &Expr) -> f64 {
+fn evaluate(env: &HashMap<String, f64>, expr: &Expr) -> f64 {
     match expr {
         Expr::Number(n) => *n,
-        Expr::Add(left, right) => evaluate(env,left) + evaluate(env,right),
-        Expr::Subtract(left, right) => evaluate(env,left) - evaluate(env,right),
-        Expr::Multiply(left, right) => evaluate(env,left) * evaluate(env,right),
-        Expr::Divide(left, right) => evaluate(env,left) / evaluate(env,right),
-        Expr::Variable(name) => match env.get(name) {
+        Expr::Add(left, right) => evaluate(env, left) + evaluate(env, right),
+        Expr::Subtract(left, right) => evaluate(env, left) - evaluate(env, right),
+        Expr::Multiply(left, right) => evaluate(env, left) * evaluate(env, right),
+        Expr::Divide(left, right) => evaluate(env, left) / evaluate(env, right),
+        Expr::Variable(name) => match env.get(&name.0) {
             Some(value) => *value,
-            None => panic!("Undefined variable: {}", name),
+            None => panic!("Undefined variable: {}", name.0),
         },
+    }
+}
+
+fn execute(env: &mut HashMap<String,f64>, stmt: &Statement) -> Option<f64> {
+    match stmt {
+        Statement::Let { name, value } => {
+            let val = evaluate(env,value);
+            env.insert(name.0.clone(),val);
+            None
+        }
+        Statement::Expression(expr) => Some(evaluate(env, expr)),
     }
 }
 
@@ -281,20 +319,28 @@ fn evaluate(env: &HashMap<String,f64>,expr: &Expr) -> f64 {
 // Interpreter
 // ============================================================
 
-fn interpret(env: &HashMap<String,f64>,source: &str) -> f64 {
+fn interpret(env: &mut HashMap<String, f64>, source: &str) -> Option<f64> {
+    let mut pos:usize = 0;
+
     let tokens = tokenize(source);
-    let expr = parse(&tokens);
+    let stmt = parse_statement(&tokens, &mut pos);
+    
+    if pos != tokens.len() {
+        panic!("Invalid expression.");
+    }
+
+    execute(env, &stmt)
 
 
-    evaluate(env,&expr)
 }
 
 fn main() {
-    let env: HashMap<String,f64> = HashMap::new();
-    println!("{}", interpret(&env,"2 + 3 * 4"));
-    println!("{:?}", tokenize("let mass12 = 2.5"));
-}
+    let mut env = HashMap::new();
 
+    println!("{:?}", interpret(&mut env, "let mass = 5.0"));
+    println!("{:?}", interpret(&mut env, "let velocity = 10.0"));
+    println!("{:?}", interpret(&mut env, "mass * velocity"));
+}
 // ============================================================
 // Tests
 // ============================================================
@@ -323,7 +369,7 @@ mod tests {
             tokenize("let mass12 = 2.5"),
             vec![
                 Token::Keyword(Keyword::Let),
-                Token::Identifier("mass12".to_string()),
+                Token::Identifier(Identifier("mass12".to_string())),
                 Token::Operator(Operator::Equals),
                 Token::Number(2.5),
             ]
@@ -336,8 +382,8 @@ mod tests {
             tokenize("let letter letdown"),
             vec![
                 Token::Keyword(Keyword::Let),
-                Token::Identifier("letter".to_string()),
-                Token::Identifier("letdown".to_string()),
+                Token::Identifier(Identifier("letter".to_string())),
+                Token::Identifier(Identifier("letdown".to_string())),
             ]
         );
     }
@@ -347,7 +393,7 @@ mod tests {
         assert_eq!(
             tokenize("mass+2"),
             vec![
-                Token::Identifier("mass".to_string()),
+                Token::Identifier(Identifier("mass".to_string())),
                 Token::Operator(Operator::Plus),
                 Token::Number(2.0),
             ]
@@ -360,7 +406,7 @@ mod tests {
             tokenize("let Δt = 0.01"),
             vec![
                 Token::Keyword(Keyword::Let),
-                Token::Identifier("Δt".to_string()),
+                Token::Identifier(Identifier("Δt".to_string())),
                 Token::Operator(Operator::Equals),
                 Token::Number(0.01),
             ]
@@ -389,6 +435,88 @@ mod tests {
     #[should_panic(expected = "Unexpected character")]
     fn test_invalid_character() {
         tokenize("2 @ 3");
+    }
+
+    // Statement parser tests
+
+    #[test]
+    fn test_let_statement() {
+        let tokens = tokenize("let mass = 2 + 3 * 4");
+        let mut pos = 0;
+        let statement = parse_statement(&tokens, &mut pos);
+
+        assert_eq!(
+            statement,
+            Statement::Let {
+                name: Identifier("mass".to_string()),
+                value: Expr::Add(
+                    Box::new(Expr::Number(2.0)),
+                    Box::new(Expr::Multiply(
+                        Box::new(Expr::Number(3.0)),
+                        Box::new(Expr::Number(4.0)),
+                    )),
+                ),
+            }
+        );
+        assert_eq!(pos, tokens.len());
+    }
+
+    #[test]
+    fn test_expression_statement() {
+        let tokens = tokenize("mass * 4");
+        let mut pos = 0;
+        assert_eq!(
+            parse_statement(&tokens, &mut pos),
+            Statement::Expression(Expr::Multiply(
+                Box::new(Expr::Variable(Identifier("mass".to_string()))),
+                Box::new(Expr::Number(4.0)),
+            ))
+        );
+        assert_eq!(pos, tokens.len());
+    }
+
+    #[test]
+    fn test_statement_shared_cursor() {
+        // Test cursor reuse only; statement separator rules are not implemented.
+        let tokens = tokenize("let mass = 5\nlet velocity = 10");
+        let mut pos = 0;
+        assert_eq!(
+            parse_statement(&tokens, &mut pos),
+            Statement::Let {
+                name: Identifier("mass".to_string()),
+                value: Expr::Number(5.0),
+            }
+        );
+        assert_eq!(pos, 4);
+        assert_eq!(
+            parse_statement(&tokens, &mut pos),
+            Statement::Let {
+                name: Identifier("velocity".to_string()),
+                value: Expr::Number(10.0),
+            }
+        );
+        assert_eq!(pos, tokens.len());
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected identifier.")]
+    fn test_let_missing_identifier() {
+        let mut pos = 0;
+        parse_statement(&tokenize("let = 5"), &mut pos);
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected equals")]
+    fn test_let_missing_equals() {
+        let mut pos = 0;
+        parse_statement(&tokenize("let mass 5"), &mut pos);
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected a primary expression")]
+    fn test_let_missing_initializer() {
+        let mut pos = 0;
+        parse_statement(&tokenize("let mass ="), &mut pos);
     }
 
     // Interpreter tests
