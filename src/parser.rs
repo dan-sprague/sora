@@ -1,0 +1,202 @@
+use crate::ast::{Expr, Statement};
+use crate::token::{Delimiter, Keyword, Operator, Token};
+
+fn parse_primary(tokens: &[Token], pos: &mut usize) -> Expr {
+    match tokens.get(*pos) {
+        Some(Token::Number(n)) => {
+            *pos += 1;
+            Expr::Number(*n)
+        }
+
+        Some(Token::Delimiter(Delimiter::LeftParen)) => {
+            *pos += 1;
+
+            let expr = parse_expression(tokens, pos);
+
+            match tokens.get(*pos) {
+                Some(Token::Delimiter(Delimiter::RightParen)) => {
+                    *pos += 1;
+                }
+                _ => panic!("Expected closing parenthesis"),
+            }
+
+            expr
+        }
+
+        Some(Token::Identifier(s)) => {
+            *pos += 1;
+            Expr::Variable(s.clone())
+        }
+
+        _ => panic!("Expected a primary expression"),
+    }
+}
+
+fn parse_term(tokens: &[Token], pos: &mut usize) -> Expr {
+    let mut left = parse_primary(tokens, pos);
+
+    loop {
+        match tokens.get(*pos) {
+            Some(Token::Operator(Operator::Star)) => {
+                *pos += 1;
+                let right = parse_primary(tokens, pos);
+
+                left = Expr::Multiply(Box::new(left), Box::new(right));
+            }
+
+            Some(Token::Operator(Operator::Slash)) => {
+                *pos += 1;
+                let right = parse_primary(tokens, pos);
+
+                left = Expr::Divide(Box::new(left), Box::new(right));
+            }
+
+            _ => break,
+        }
+    }
+
+    left
+}
+
+fn parse_expression(tokens: &[Token], pos: &mut usize) -> Expr {
+    let mut left = parse_term(tokens, pos);
+
+    loop {
+        match tokens.get(*pos) {
+            Some(Token::Operator(Operator::Plus)) => {
+                *pos += 1;
+                let right = parse_term(tokens, pos);
+
+                left = Expr::Add(Box::new(left), Box::new(right));
+            }
+
+            Some(Token::Operator(Operator::Minus)) => {
+                *pos += 1;
+                let right = parse_term(tokens, pos);
+
+                left = Expr::Subtract(Box::new(left), Box::new(right));
+            }
+
+            _ => break,
+        }
+    }
+
+    left
+}
+
+pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Statement {
+    match tokens.get(*pos) {
+        Some(Token::Keyword(Keyword::Let)) => {
+            *pos += 1;
+
+            let name = match tokens.get(*pos) {
+                Some(Token::Identifier(s)) => {
+                    *pos += 1;
+                    s.clone()
+                }
+                _ => panic!("Expected identifier."),
+            };
+
+            match tokens.get(*pos) {
+                Some(Token::Operator(Operator::Equals)) => {
+                    *pos += 1;
+                    let expr = parse_expression(tokens, pos);
+                    Statement::Let { name, value: expr }
+                }
+                _ => panic!("Expected equals"),
+            }
+        }
+
+        _ => {
+            let expr = parse_expression(tokens, pos);
+            Statement::Expression(expr)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::tokenize;
+    use crate::token::Identifier;
+
+    #[test]
+    fn test_let_statement() {
+        let tokens = tokenize("let mass = 2 + 3 * 4");
+        let mut pos = 0;
+        let statement = parse_statement(&tokens, &mut pos);
+
+        assert_eq!(
+            statement,
+            Statement::Let {
+                name: Identifier("mass".to_string()),
+                value: Expr::Add(
+                    Box::new(Expr::Number(2.0)),
+                    Box::new(Expr::Multiply(
+                        Box::new(Expr::Number(3.0)),
+                        Box::new(Expr::Number(4.0)),
+                    )),
+                ),
+            }
+        );
+        assert_eq!(pos, tokens.len());
+    }
+
+    #[test]
+    fn test_expression_statement() {
+        let tokens = tokenize("mass * 4");
+        let mut pos = 0;
+        assert_eq!(
+            parse_statement(&tokens, &mut pos),
+            Statement::Expression(Expr::Multiply(
+                Box::new(Expr::Variable(Identifier("mass".to_string()))),
+                Box::new(Expr::Number(4.0)),
+            ))
+        );
+        assert_eq!(pos, tokens.len());
+    }
+
+    #[test]
+    fn test_statement_shared_cursor() {
+        // Test cursor reuse only; statement separator rules are not implemented.
+        let tokens = tokenize("let mass = 5\nlet velocity = 10");
+        let mut pos = 0;
+        assert_eq!(
+            parse_statement(&tokens, &mut pos),
+            Statement::Let {
+                name: Identifier("mass".to_string()),
+                value: Expr::Number(5.0),
+            }
+        );
+        assert_eq!(pos, 4);
+        assert_eq!(
+            parse_statement(&tokens, &mut pos),
+            Statement::Let {
+                name: Identifier("velocity".to_string()),
+                value: Expr::Number(10.0),
+            }
+        );
+        assert_eq!(pos, tokens.len());
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected identifier.")]
+    fn test_let_missing_identifier() {
+        let mut pos = 0;
+        parse_statement(&tokenize("let = 5"), &mut pos);
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected equals")]
+    fn test_let_missing_equals() {
+        let mut pos = 0;
+        parse_statement(&tokenize("let mass 5"), &mut pos);
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected a primary expression")]
+    fn test_let_missing_initializer() {
+        let mut pos = 0;
+        parse_statement(&tokenize("let mass ="), &mut pos);
+    }
+}
