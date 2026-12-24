@@ -19,11 +19,15 @@ Right now just a little exercise in ASTs and writing a calculator, but here is t
 | Package loading | R |
 | Interactive exploration | Julia |
 | User-written numerical performance | Julia / Fortran |
+| Data manipulation | R / tidyverse |
 | Memory safety | Rust |
 | Compilation and distribution | Rust |
 
 
 ### The Vision
+
+
+#### Numerical simulations that read like math, but compile easily
 
 ```sora
 struct Orbit
@@ -54,7 +58,23 @@ let result = simulate(orbit, 0.005, 2000)
 plot(result.trajectory[:, 1], result.trajectory[:, 2], aspect = 1)
 ```
 
+#### Tidyverse-like dataframe manipulation
 
+```sora
+let results = read_csv("experiments.csv")
+    |> filter(r -> r.dose > 0)
+    |> mutate(rate = r -> r.count / r.time)
+    |> group_by("treatment")
+    |> summarize(
+        μ = g -> mean(g.rate),
+        σ = g -> std(g.rate),
+        n = g -> nrow(g)
+    )
+    |> arrange("μ")
+```
+
+
+#### Effortless cpu<->gpu compute on ordinary functions
 ```sora
 fn escape(z: Complex<f32>, c: Complex<f32>) -> i32
     let mut w = z
@@ -77,6 +97,8 @@ let pixels = map(w -> escape(w, c), points)
 heatmap(move(pixels, cpu))
 ```
 
+
+#### Conveniences like named tuples and matching
 ```sora
 fn describe(x)
     let μ = mean(x)
