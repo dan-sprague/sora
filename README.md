@@ -6,7 +6,7 @@ Right now just a little exercise in ASTs and writing a calculator, but here is t
 
 - Julia-like expressiveness with Rust-like compilation
 - First-class CPU–GPU computing using ordinary functions.
-- Interactive development with standalone native compilation.
+- Interactive development (REPL) with standalone native compilation.
 - Function-centric design.
 - Static typing with automatic type inference.
 - Effortless distribution of compiled scientific libraries.
