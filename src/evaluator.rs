@@ -1,9 +1,18 @@
-use crate::{ast::{Expr, Statement}, err::SoraError};
+use crate::{ast::{Expr, Statement}, err::SoraError, token::NumericLiteral};
 use std::{collections::HashMap, vec};
+
+// All values are f64 for now, so integer literals are widened here.
+fn evaluate_literal(literal: &NumericLiteral) -> Result<f64, SoraError> {
+    match literal {
+        NumericLiteral::Integer(s) | NumericLiteral::Decimal(s) => s
+            .parse::<f64>()
+            .map_err(|_| SoraError::InvalidNumber(s.clone())),
+    }
+}
 
 fn evaluate(env: &HashMap<String, f64>, expr: &Expr) -> Result<f64,SoraError> {
     match expr {
-        Expr::Number(n) => Ok(*n),
+        Expr::Number(n) => evaluate_literal(n),
         Expr::Add(left, right) => Ok(evaluate(env, left)? + evaluate(env, right)?),
         Expr::Subtract(left, right) => Ok(evaluate(env, left)? - evaluate(env, right)?),
         Expr::Multiply(left, right) => Ok(evaluate(env, left)? * evaluate(env, right)?),

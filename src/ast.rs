@@ -1,8 +1,8 @@
-use crate::token::Identifier;
+use crate::token::{Identifier, NumericLiteral};
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Expr {
-    Number(f64),
+    Number(NumericLiteral),
     Add(Box<Expr>, Box<Expr>),
     Subtract(Box<Expr>, Box<Expr>),
     Multiply(Box<Expr>, Box<Expr>),

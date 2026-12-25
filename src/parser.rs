@@ -6,7 +6,7 @@ fn parse_primary(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
     match tokens.get(*pos) {
         Some(Token::Number(n)) => {
             *pos += 1;
-            Ok(Expr::Number(*n))
+            Ok(Expr::Number(n.clone()))
         }
 
         Some(Token::Delimiter(Delimiter::LeftParen)) => {
@@ -120,7 +120,11 @@ pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<State
 mod tests {
     use super::*;
     use crate::lexer::tokenize;
-    use crate::token::Identifier;
+    use crate::token::{Identifier, NumericLiteral};
+
+    fn integer(s: &str) -> Expr {
+        Expr::Number(NumericLiteral::Integer(s.to_string()))
+    }
 
     #[test]
     fn test_let_statement() {
@@ -133,10 +137,10 @@ mod tests {
             Statement::Let {
                 name: Identifier("mass".to_string()),
                 value: Expr::Add(
-                    Box::new(Expr::Number(2.0)),
+                    Box::new(integer("2")),
                     Box::new(Expr::Multiply(
-                        Box::new(Expr::Number(3.0)),
-                        Box::new(Expr::Number(4.0)),
+                        Box::new(integer("3")),
+                        Box::new(integer("4")),
                     )),
                 ),
             }
@@ -152,7 +156,7 @@ mod tests {
             parse_statement(&tokens, &mut pos).unwrap(),
             Statement::Expression(Expr::Multiply(
                 Box::new(Expr::Variable(Identifier("mass".to_string()))),
-                Box::new(Expr::Number(4.0)),
+                Box::new(integer("4")),
             ))
         );
         assert_eq!(pos, tokens.len());
@@ -167,7 +171,7 @@ mod tests {
             parse_statement(&tokens, &mut pos).unwrap(),
             Statement::Let {
                 name: Identifier("mass".to_string()),
-                value: Expr::Number(5.0),
+                value: integer("5"),
             }
         );
         assert_eq!(pos, 4);
@@ -175,7 +179,7 @@ mod tests {
             parse_statement(&tokens, &mut pos).unwrap(),
             Statement::Let {
                 name: Identifier("velocity".to_string()),
-                value: Expr::Number(10.0),
+                value: integer("10"),
             }
         );
         assert_eq!(pos, tokens.len());

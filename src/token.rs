@@ -3,7 +3,7 @@ pub(crate) struct Identifier(pub(crate) String);
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Token {
-    Number(f64),
+    Number(NumericLiteral),
     Identifier(Identifier),
     Keyword(Keyword),
     Operator(Operator),
@@ -28,4 +28,11 @@ pub(crate) enum Operator {
 pub(crate) enum Delimiter {
     LeftParen,
     RightParen,
+}
+
+
+#[derive(Debug, PartialEq, Clone)]
+pub(crate) enum NumericLiteral {
+    Integer(String),
+    Decimal(String)
 }

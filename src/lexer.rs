@@ -1,11 +1,10 @@
-use crate::token::{Delimiter, Identifier, Keyword, Operator, Token};
+use crate::token::{Delimiter, Identifier, Keyword, Operator, Token,NumericLiteral};
 use crate::SoraError;
 use std::iter::Peekable;
 use std::str::Chars;
 
 fn scan_number(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token,SoraError> {
     let mut number = String::from(first);
-
     while let Some(&c) = chars.peek() {
         match c {
             c if c.is_ascii_digit() => {
@@ -28,7 +27,10 @@ fn scan_number(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token,Sor
         return Err(SoraError::InvalidNumber("Decimal numbers must finish with a digit e.g. 5.0".to_string()));
     }
 
-    Ok(Token::Number(number.parse::<f64>().unwrap()))
+    match number.contains('.') {
+        true => Ok(Token::Number(NumericLiteral::Decimal(number))),
+        false => Ok(Token::Number(NumericLiteral::Integer(number)))
+    }
 }
 
 fn scan_identifier(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token,SoraError> {
@@ -93,7 +95,7 @@ mod tests {
     fn test_number() {
         assert_eq!(
             tokenize("12.5"),
-            Ok(vec![Token::Number(12.5)])
+            Ok(vec![Token::Number(NumericLiteral::Decimal("12.5".to_string()))])
         );
     }
 
@@ -105,7 +107,7 @@ mod tests {
                 Token::Keyword(Keyword::Let),
                 Token::Identifier(Identifier("mass12".to_string())),
                 Token::Operator(Operator::Equals),
-                Token::Number(2.5),
+                Token::Number(NumericLiteral::Decimal("2.5".to_string())),
             ])
         );
     }
@@ -129,7 +131,7 @@ mod tests {
             Ok(vec![
                 Token::Identifier(Identifier("mass".to_string())),
                 Token::Operator(Operator::Plus),
-                Token::Number(2.0),
+                Token::Number(NumericLiteral::Integer("2".to_string())),
             ])
         );
     }
@@ -142,7 +144,7 @@ mod tests {
                 Token::Keyword(Keyword::Let),
                 Token::Identifier(Identifier("Δt".to_string())),
                 Token::Operator(Operator::Equals),
-                Token::Number(0.01),
+                Token::Number(NumericLiteral::Decimal("0.01".to_string())),
             ])
         );
     }
