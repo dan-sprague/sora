@@ -44,34 +44,52 @@ fn test_variable_expression() {
 
 #[test]
 fn test_undefined_variable() {
-    assert_eq!(interpret_expression("mass * 2"), Err(SoraError::UndefinedVariable("mass".to_string())));
+    assert_eq!(
+        interpret_expression("mass * 2"),
+        Err(SoraError::UndefinedVariable("mass".to_string()))
+    );
 }
 
 // Syntax error tests
 
 #[test]
 fn test_missing_operand() {
-    assert_eq!(interpret_expression("2 +"), Err(SoraError::ExpectedExpression));
+    assert_eq!(
+        interpret_expression("2 +"),
+        Err(SoraError::ExpectedExpression)
+    );
 }
 
 #[test]
 fn test_missing_rightparen() {
-    assert_eq!(interpret_expression("(2 + 3"), Err(SoraError::ExpectedClosingParenthesis));
+    assert_eq!(
+        interpret_expression("(2 + 3"),
+        Err(SoraError::ExpectedClosingParenthesis)
+    );
 }
 
 #[test]
 fn test_front_rightparen() {
-    assert_eq!(interpret_expression(")2 + 3"), Err(SoraError::ExpectedExpression));
+    assert_eq!(
+        interpret_expression(")2 + 3"),
+        Err(SoraError::ExpectedExpression)
+    );
 }
 
 #[test]
 fn test_dangling_rightparen() {
-    assert_eq!(interpret_expression("2 + 3)"), Err(SoraError::UnexpectedTrailingTokens));
+    assert_eq!(
+        interpret_expression("2 + 3)"),
+        Err(SoraError::UnexpectedTrailingTokens)
+    );
 }
 
 #[test]
 fn test_trailing_tokens() {
-    assert_eq!(interpret_expression("2 + 3 4"), Err(SoraError::UnexpectedTrailingTokens));
+    assert_eq!(
+        interpret_expression("2 + 3 4"),
+        Err(SoraError::UnexpectedTrailingTokens)
+    );
 }
 
 #[test]
@@ -101,7 +119,10 @@ fn test_dependent_declaration() {
     let mut env = HashMap::new();
     interpret(&mut env, "let mass = 5").unwrap();
     interpret(&mut env, "let velocity = 10").unwrap();
-    assert_eq!(interpret(&mut env, "let momentum = mass * velocity"), Ok(None));
+    assert_eq!(
+        interpret(&mut env, "let momentum = mass * velocity"),
+        Ok(None)
+    );
     assert_eq!(interpret(&mut env, "momentum / 2"), Ok(Some(25.0)));
 }
 

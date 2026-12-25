@@ -12,9 +12,6 @@ pub(crate) enum Expr {
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Statement {
-    Let {
-        name: Identifier,
-        value: Expr,
-    },
+    Let { name: Identifier, value: Expr },
     Expression(Expr),
 }

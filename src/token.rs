@@ -30,9 +30,8 @@ pub(crate) enum Delimiter {
     RightParen,
 }
 
-
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) enum NumericLiteral {
     Integer(String),
-    Decimal(String)
+    Decimal(String),
 }

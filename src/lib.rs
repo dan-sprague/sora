@@ -5,6 +5,10 @@ mod interpreter;
 mod lexer;
 mod parser;
 mod token;
-
+mod types;
+mod value;
+mod semantic;
+mod typed_ast;
 pub use err::SoraError;
 pub use interpreter::interpret;
+pub use types::Type;

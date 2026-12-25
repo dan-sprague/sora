@@ -14,7 +14,7 @@ fn main() {
 
         if bytes_read == 0 {
             break;
-        } 
+        }
 
         let val = interpret(&mut env, &input);
         match val {

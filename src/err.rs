@@ -1,3 +1,5 @@
+use crate::types::Type;
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum SoraError {
     UnexpectedCharacter(char),
@@ -7,5 +9,6 @@ pub enum SoraError {
     ExpectedClosingParenthesis,
     ExpectedExpression,
     UndefinedVariable(String),
-    UnexpectedTrailingTokens
+    UnexpectedTrailingTokens,
+    InvalidConversion {from: Type, to: Type}
 }

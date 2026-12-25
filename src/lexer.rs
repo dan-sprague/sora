@@ -1,9 +1,9 @@
-use crate::token::{Delimiter, Identifier, Keyword, Operator, Token,NumericLiteral};
+use crate::token::{Delimiter, Identifier, Keyword, NumericLiteral, Operator, Token};
 use crate::SoraError;
 use std::iter::Peekable;
 use std::str::Chars;
 
-fn scan_number(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token,SoraError> {
+fn scan_number(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token, SoraError> {
     let mut number = String::from(first);
     while let Some(&c) = chars.peek() {
         match c {
@@ -24,16 +24,18 @@ fn scan_number(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token,Sor
     }
 
     if number.ends_with('.') {
-        return Err(SoraError::InvalidNumber("Decimal numbers must finish with a digit e.g. 5.0".to_string()));
+        return Err(SoraError::InvalidNumber(
+            "Decimal numbers must finish with a digit e.g. 5.0".to_string(),
+        ));
     }
 
     match number.contains('.') {
         true => Ok(Token::Number(NumericLiteral::Decimal(number))),
-        false => Ok(Token::Number(NumericLiteral::Integer(number)))
+        false => Ok(Token::Number(NumericLiteral::Integer(number))),
     }
 }
 
-fn scan_identifier(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token,SoraError> {
+fn scan_identifier(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token, SoraError> {
     let mut identifier = String::from(first);
 
     while let Some(&c) = chars.peek() {
@@ -51,7 +53,7 @@ fn scan_identifier(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token
     }
 }
 
-fn scan_symbol(c: char) -> Result<Token,SoraError> {
+fn scan_symbol(c: char) -> Result<Token, SoraError> {
     match c {
         '+' => Ok(Token::Operator(Operator::Plus)),
         '-' => Ok(Token::Operator(Operator::Minus)),
@@ -62,12 +64,14 @@ fn scan_symbol(c: char) -> Result<Token,SoraError> {
         '(' => Ok(Token::Delimiter(Delimiter::LeftParen)),
         ')' => Ok(Token::Delimiter(Delimiter::RightParen)),
 
-        '.' => Err(SoraError::InvalidNumber("Expected a digit before a decimal".to_string())),
+        '.' => Err(SoraError::InvalidNumber(
+            "Expected a digit before a decimal".to_string(),
+        )),
         _ => Err(SoraError::UnexpectedCharacter(c)),
     }
 }
 
-pub(crate) fn tokenize(source: &str) -> Result<Vec<Token>,SoraError> {
+pub(crate) fn tokenize(source: &str) -> Result<Vec<Token>, SoraError> {
     let mut tokens = Vec::new();
     let mut chars = source.chars().peekable();
 
@@ -75,9 +79,7 @@ pub(crate) fn tokenize(source: &str) -> Result<Vec<Token>,SoraError> {
         let token = match c {
             c if c.is_whitespace() => continue,
             c if c.is_ascii_digit() => scan_number(c, &mut chars)?,
-            c if c.is_alphabetic() || c == '_' => {
-                scan_identifier(c, &mut chars)?
-            }
+            c if c.is_alphabetic() || c == '_' => scan_identifier(c, &mut chars)?,
             _ => scan_symbol(c)?,
         };
 
@@ -95,7 +97,9 @@ mod tests {
     fn test_number() {
         assert_eq!(
             tokenize("12.5"),
-            Ok(vec![Token::Number(NumericLiteral::Decimal("12.5".to_string()))])
+            Ok(vec![Token::Number(NumericLiteral::Decimal(
+                "12.5".to_string()
+            ))])
         );
     }
 
@@ -153,7 +157,9 @@ mod tests {
     fn test_leading_decimal() {
         assert_eq!(
             tokenize(".5"),
-            Err(SoraError::InvalidNumber("Expected a digit before a decimal".to_string()))
+            Err(SoraError::InvalidNumber(
+                "Expected a digit before a decimal".to_string()
+            ))
         );
     }
 
@@ -177,9 +183,6 @@ mod tests {
 
     #[test]
     fn test_invalid_character() {
-        assert_eq!(
-            tokenize("2 @ 3"),
-            Err(SoraError::UnexpectedCharacter('@'))
-        );
+        assert_eq!(tokenize("2 @ 3"), Err(SoraError::UnexpectedCharacter('@')));
     }
 }
