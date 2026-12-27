@@ -1,4 +1,4 @@
-use crate::ast::{Expr, Statement};
+use crate::ast::{BinaryOp, Expr, Statement};
 use crate::err::SoraError;
 use crate::token::{Delimiter, Keyword, Operator, Token};
 
@@ -43,14 +43,22 @@ fn parse_term(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
                 *pos += 1;
                 let right = parse_primary(tokens, pos)?;
 
-                left = Expr::Multiply(Box::new(left), Box::new(right));
+                left = Expr::Binary {
+                    op: BinaryOp::Multiply,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                }
             }
 
             Some(Token::Operator(Operator::Slash)) => {
                 *pos += 1;
                 let right = parse_primary(tokens, pos)?;
 
-                left = Expr::Divide(Box::new(left), Box::new(right));
+                left = Expr::Binary {
+                    op: BinaryOp::Divide,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                }
             }
 
             _ => break,
@@ -69,14 +77,22 @@ fn parse_expression(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError
                 *pos += 1;
                 let right = parse_term(tokens, pos)?;
 
-                left = Expr::Add(Box::new(left), Box::new(right));
+                left = Expr::Binary {
+                    op: BinaryOp::Add,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                }
             }
 
             Some(Token::Operator(Operator::Minus)) => {
                 *pos += 1;
                 let right = parse_term(tokens, pos)?;
 
-                left = Expr::Subtract(Box::new(left), Box::new(right));
+                left = Expr::Binary {
+                    op: BinaryOp::Subtract,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                }
             }
 
             _ => break,
@@ -119,11 +135,20 @@ pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<State
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ast::BinaryOp;
     use crate::lexer::tokenize;
     use crate::token::{Identifier, NumericLiteral};
 
     fn integer(s: &str) -> Expr {
         Expr::Number(NumericLiteral::Integer(s.to_string()))
+    }
+
+    fn binary(op: BinaryOp, left: Expr, right: Expr) -> Expr {
+        Expr::Binary {
+            op,
+            left: Box::new(left),
+            right: Box::new(right),
+        }
     }
 
     #[test]
@@ -136,12 +161,10 @@ mod tests {
             statement,
             Statement::Let {
                 name: Identifier("mass".to_string()),
-                value: Expr::Add(
-                    Box::new(integer("2")),
-                    Box::new(Expr::Multiply(
-                        Box::new(integer("3")),
-                        Box::new(integer("4")),
-                    )),
+                value: binary(
+                    BinaryOp::Add,
+                    integer("2"),
+                    binary(BinaryOp::Multiply, integer("3"), integer("4")),
                 ),
             }
         );
@@ -154,9 +177,10 @@ mod tests {
         let mut pos = 0;
         assert_eq!(
             parse_statement(&tokens, &mut pos).unwrap(),
-            Statement::Expression(Expr::Multiply(
-                Box::new(Expr::Variable(Identifier("mass".to_string()))),
-                Box::new(integer("4")),
+            Statement::Expression(binary(
+                BinaryOp::Multiply,
+                Expr::Variable(Identifier("mass".to_string())),
+                integer("4"),
             ))
         );
         assert_eq!(pos, tokens.len());

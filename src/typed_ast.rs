@@ -1,16 +1,20 @@
+use crate::ast::BinaryOp;
 use crate::types::Type;
 use crate::value::Value;
 
-
-#[derive(Debug,PartialEq)]
+#[derive(Debug, PartialEq)]
 pub(crate) struct TypedExpr {
     pub(crate) ty: Type,
-    pub(crate) kind: TypedExprKind
+    pub(crate) kind: TypedExprKind,
 }
 
-#[derive(Debug,PartialEq)]
+#[derive(Debug, PartialEq)]
 pub(crate) enum TypedExprKind {
     Literal(Value),
-    Add(Box<TypedExpr>,Box<TypedExpr>),
+    Binary {
+        op: BinaryOp,
+        left: Box<TypedExpr>,
+        right: Box<TypedExpr>,
+    },
     Convert(Box<TypedExpr>),
 }

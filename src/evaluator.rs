@@ -1,5 +1,5 @@
 use crate::{
-    ast::{Expr, Statement},
+    ast::{BinaryOp, Expr, Statement},
     err::SoraError,
     token::NumericLiteral,
 };
@@ -17,10 +17,16 @@ fn evaluate_literal(literal: &NumericLiteral) -> Result<f64, SoraError> {
 fn evaluate(env: &HashMap<String, f64>, expr: &Expr) -> Result<f64, SoraError> {
     match expr {
         Expr::Number(n) => evaluate_literal(n),
-        Expr::Add(left, right) => Ok(evaluate(env, left)? + evaluate(env, right)?),
-        Expr::Subtract(left, right) => Ok(evaluate(env, left)? - evaluate(env, right)?),
-        Expr::Multiply(left, right) => Ok(evaluate(env, left)? * evaluate(env, right)?),
-        Expr::Divide(left, right) => Ok(evaluate(env, left)? / evaluate(env, right)?),
+        Expr::Binary { op, left, right } => {
+            let eval_left = evaluate(env, left)?;
+            let eval_right = evaluate(env, right)?;
+            match op {
+                BinaryOp::Add => Ok(eval_left + eval_right),
+                BinaryOp::Subtract => Ok(eval_left - eval_right),
+                BinaryOp::Multiply => Ok(eval_left * eval_right),
+                BinaryOp::Divide => Ok(eval_left / eval_right),
+            }
+        }
         Expr::Variable(name) => match env.get(&name.0) {
             Some(value) => Ok(*value),
             None => Err(SoraError::UndefinedVariable(name.0.clone())),

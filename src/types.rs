@@ -1,5 +1,5 @@
-#[derive(Debug,PartialEq,Eq,Clone,Copy)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Type {
     I64,
-    F64
+    F64,
 }

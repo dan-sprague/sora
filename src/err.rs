@@ -10,5 +10,5 @@ pub enum SoraError {
     ExpectedExpression,
     UndefinedVariable(String),
     UnexpectedTrailingTokens,
-    InvalidConversion {from: Type, to: Type}
+    InvalidConversion { from: Type, to: Type },
 }

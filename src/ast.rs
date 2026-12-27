@@ -1,13 +1,28 @@
 use crate::token::{Identifier, NumericLiteral};
 
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub(crate) enum BinaryOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) enum Expr {
     Number(NumericLiteral),
-    Add(Box<Expr>, Box<Expr>),
-    Subtract(Box<Expr>, Box<Expr>),
-    Multiply(Box<Expr>, Box<Expr>),
-    Divide(Box<Expr>, Box<Expr>),
     Variable(Identifier),
+    Binary {
+        op: BinaryOp,
+        left: Box<Expr>,
+        right: Box<Expr>,
+    },
+}
+
+pub(crate) struct Binary {
+    op: BinaryOp,
+    left: Box<Expr>,
+    right: Box<Expr>,
 }
 
 #[derive(Debug, PartialEq)]

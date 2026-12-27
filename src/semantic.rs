@@ -1,16 +1,15 @@
+use crate::ast::{BinaryOp, Expr};
 use crate::err::SoraError;
 use crate::token::NumericLiteral;
-use crate::value::Value;
 use crate::typed_ast::{TypedExpr, TypedExprKind};
-use crate::ast::Expr;
 use crate::types::Type;
+use crate::value::Value;
 
 pub(crate) enum Conversion {
     Identity,
     Promotion,
     Invalid,
 }
-
 
 fn resolve_literal(literal: &NumericLiteral) -> Result<Value, SoraError> {
     match literal {
@@ -25,73 +24,83 @@ fn resolve_literal(literal: &NumericLiteral) -> Result<Value, SoraError> {
     }
 }
 
-
-fn analyze_literal(literal: &NumericLiteral) -> Result<TypedExpr,SoraError> {
+fn analyze_literal(literal: &NumericLiteral) -> Result<TypedExpr, SoraError> {
     let val = resolve_literal(literal)?;
     Ok(TypedExpr {
         ty: val.ty(),
-        kind: TypedExprKind::Literal(val)
+        kind: TypedExprKind::Literal(val),
+    })
+}
+
+fn analyze_binary(op: BinaryOp, left: &Expr, right: &Expr) -> Result<TypedExpr, SoraError> {
+    let left = analyze_expr(left)?;
+    let right = analyze_expr(right)?;
+
+    let promotion = promote(left.ty, right.ty);
+    let left = convert(left, promotion)?;
+    let right = convert(right, promotion)?;
+
+    Ok(TypedExpr {
+        ty: promotion,
+        kind: TypedExprKind::Binary {
+            op: op,
+            left: Box::new(left),
+            right: Box::new(right),
+        },
     })
 }
 
 fn promote(left: Type, right: Type) -> Type {
-    match (left,right) {
-        (Type::I64,Type::I64) => Type::I64,
-        (Type::I64,Type::F64) => Type::F64,
-        (Type::F64,Type::I64) => Type::F64,
-        (Type::F64,Type::F64) => Type::F64
+    match (left, right) {
+        (Type::I64, Type::I64) => Type::I64,
+        (Type::I64, Type::F64) => Type::F64,
+        (Type::F64, Type::I64) => Type::F64,
+        (Type::F64, Type::F64) => Type::F64,
     }
 }
 
 pub(crate) fn classify_conversion(from: Type, to: Type) -> Conversion {
-    match (from,to) {
-        (Type::I64,Type::I64) => Conversion::Identity,
-        (Type::I64,Type::F64) => Conversion::Promotion,
-        (Type::F64,Type::F64) => Conversion::Identity,
-        (Type::F64,Type::I64) => Conversion::Invalid
+    match (from, to) {
+        (Type::I64, Type::I64) => Conversion::Identity,
+        (Type::I64, Type::F64) => Conversion::Promotion,
+        (Type::F64, Type::F64) => Conversion::Identity,
+        (Type::F64, Type::I64) => Conversion::Invalid,
     }
 }
 
-fn convert(expr: TypedExpr, target: Type) -> Result<TypedExpr,SoraError> {
+fn convert(expr: TypedExpr, target: Type) -> Result<TypedExpr, SoraError> {
     let from = expr.ty;
     let conversion = classify_conversion(from, target);
     match conversion {
         Conversion::Identity => Ok(expr),
-        Conversion::Promotion => {
-            Ok(TypedExpr {
-                ty: target,
-                kind: TypedExprKind::Convert(Box::new(expr))
-            })
-        },
-        Conversion::Invalid => Err(SoraError::InvalidConversion { from:from , to: target })
-        }
+        Conversion::Promotion => Ok(TypedExpr {
+            ty: target,
+            kind: TypedExprKind::Convert(Box::new(expr)),
+        }),
+        Conversion::Invalid => Err(SoraError::InvalidConversion {
+            from: from,
+            to: target,
+        }),
+    }
 }
 
-fn analyze_expr(expr: &Expr) -> Result<TypedExpr,SoraError> {
+fn analyze_expr(expr: &Expr) -> Result<TypedExpr, SoraError> {
     match expr {
         Expr::Number(n) => analyze_literal(n),
 
-        Expr::Add(left,right) => {
-            let left = analyze_expr(left)?;
-            let right = analyze_expr(right)?;
-            
-            let promotion = promote(left.ty,right.ty);
-            let left = convert(left,promotion)?;
-            let right = convert(right,promotion)?;
-
-            Ok(TypedExpr {
-                ty: promotion,
-                kind: TypedExprKind::Add(Box::new(left),Box::new(right))
-            })
-        }
-        _ => todo!()
+        Expr::Binary {
+            op: op,
+            left: left,
+            right: right,
+        } => analyze_binary(*op, left, right),
+        _ => todo!(),
     }
 }
 
 #[cfg(test)]
 mod tests {
 
-use super::*;
+    use super::*;
 
     fn integer(s: &str) -> NumericLiteral {
         NumericLiteral::Integer(s.to_string())
@@ -145,31 +154,57 @@ use super::*;
         );
     }
 
+    fn binary(op: BinaryOp, left: NumericLiteral, right: NumericLiteral) -> Expr {
+        Expr::Binary {
+            op,
+            left: Box::new(Expr::Number(left)),
+            right: Box::new(Expr::Number(right)),
+        }
+    }
+
+    fn typed_literal(value: Value) -> TypedExpr {
+        TypedExpr {
+            ty: value.ty(),
+            kind: TypedExprKind::Literal(value),
+        }
+    }
+
+    #[test]
+    fn test_integer_binary_ops() {
+        for op in [
+            BinaryOp::Add,
+            BinaryOp::Subtract,
+            BinaryOp::Multiply,
+            BinaryOp::Divide,
+        ] {
+            assert_eq!(
+                analyze_expr(&binary(op, integer("4"), integer("3"))),
+                Ok(TypedExpr {
+                    ty: Type::I64,
+                    kind: TypedExprKind::Binary {
+                        op,
+                        left: Box::new(typed_literal(Value::I64(4))),
+                        right: Box::new(typed_literal(Value::I64(3))),
+                    },
+                })
+            );
+        }
+    }
+
     #[test]
     fn test_mixed_addition() {
-        let expr = Expr::Add(
-            Box::new(crate::ast::Expr::Number(decimal("4.0"))),
-            Box::new(crate::ast::Expr::Number(integer("3"))),
-        );
-
-        // The integer operand is promoted; the float operand is left alone.
         assert_eq!(
-            analyze_expr(&expr),
+            analyze_expr(&binary(BinaryOp::Add, decimal("4.0"), integer("3"))),
             Ok(TypedExpr {
                 ty: Type::F64,
-                kind: TypedExprKind::Add(
-                    Box::new(TypedExpr {
+                kind: TypedExprKind::Binary {
+                    op: BinaryOp::Add,
+                    left: Box::new(typed_literal(Value::F64(4.0))),
+                    right: Box::new(TypedExpr {
                         ty: Type::F64,
-                        kind: TypedExprKind::Literal(Value::F64(4.0)),
+                        kind: TypedExprKind::Convert(Box::new(typed_literal(Value::I64(3)))),
                     }),
-                    Box::new(TypedExpr {
-                        ty: Type::F64,
-                        kind: TypedExprKind::Convert(Box::new(TypedExpr {
-                            ty: Type::I64,
-                            kind: TypedExprKind::Literal(Value::I64(3)),
-                        })),
-                    }),
-                ),
+                },
             })
         );
     }
