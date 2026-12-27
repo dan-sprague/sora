@@ -76,6 +76,9 @@ fn analyze_expr(expr: &Expr) -> Result<TypedExpr,SoraError> {
             let right = analyze_expr(right)?;
             
             let promotion = promote(left.ty,right.ty);
+            let left = convert(left,promotion)?;
+            let right = convert(right,promotion)?;
+
             Ok(TypedExpr {
                 ty: promotion,
                 kind: TypedExprKind::Add(Box::new(left),Box::new(right))
@@ -87,7 +90,8 @@ fn analyze_expr(expr: &Expr) -> Result<TypedExpr,SoraError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+
+use super::*;
 
     fn integer(s: &str) -> NumericLiteral {
         NumericLiteral::Integer(s.to_string())
@@ -138,6 +142,35 @@ mod tests {
         assert_eq!(
             resolve_literal(&decimal("1.2.3")),
             Err(SoraError::InvalidNumber("1.2.3".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_mixed_addition() {
+        let expr = Expr::Add(
+            Box::new(crate::ast::Expr::Number(decimal("4.0"))),
+            Box::new(crate::ast::Expr::Number(integer("3"))),
+        );
+
+        // The integer operand is promoted; the float operand is left alone.
+        assert_eq!(
+            analyze_expr(&expr),
+            Ok(TypedExpr {
+                ty: Type::F64,
+                kind: TypedExprKind::Add(
+                    Box::new(TypedExpr {
+                        ty: Type::F64,
+                        kind: TypedExprKind::Literal(Value::F64(4.0)),
+                    }),
+                    Box::new(TypedExpr {
+                        ty: Type::F64,
+                        kind: TypedExprKind::Convert(Box::new(TypedExpr {
+                            ty: Type::I64,
+                            kind: TypedExprKind::Literal(Value::I64(3)),
+                        })),
+                    }),
+                ),
+            })
         );
     }
 }
