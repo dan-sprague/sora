@@ -1,6 +1,6 @@
 ## Sora — Scope
 
-Sora is a small, statically typed language for scientific computing, with mathematical syntax, native compilation, first-class CPU–GPU execution, and straightforward library distribution. Attempting to combine the best of Rust and Julia.
+Sora is a small, statically typed experimental language for scientific computing, with mathematical syntax, native compilation, first-class CPU–GPU execution, and straightforward library distribution. Attempting to combine the best of Rust and Julia.
 
 ### Core language and compiler
 
