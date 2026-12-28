@@ -32,7 +32,7 @@ impl RuntimeEnv {
 }
 
 #[derive(Default)]
-pub(crate) struct Session {
+pub struct Session {
     semantic: SemanticEnv,
     runtime: RuntimeEnv,
     binding_ids: BindingIdGen,

@@ -1,9 +1,8 @@
-use sora::interpret;
-use std::collections::HashMap;
+use sora::{interpret, Session};
 use std::io::{self, Write};
 
 fn main() {
-    let mut env = HashMap::new();
+    let mut session = Session::default();
 
     loop {
         print!("sora> ");
@@ -16,7 +15,7 @@ fn main() {
             break;
         }
 
-        let val = interpret(&mut env, &input);
+        let val = interpret(&mut session, &input);
         match val {
             Ok(Some(value)) => println!("{}", value),
             Ok(None) => (),

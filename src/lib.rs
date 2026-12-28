@@ -12,6 +12,8 @@ mod typed_ast;
 mod types;
 mod value;
 
+pub use environment::Session;
 pub use err::SoraError;
 pub use interpreter::interpret;
 pub use types::Type;
+pub use value::Value;

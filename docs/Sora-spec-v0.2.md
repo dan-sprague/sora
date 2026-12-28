@@ -55,27 +55,32 @@ Decimal literals require digits on both sides of the decimal point: `0.5` and `5
 
 ## 4. Bindings, mutation and scope
 
-### 4.1 Declarations — decided
+### 4.1 Variable bindings and reassignment — decided
 
-`let` introduces a variable. Bindings are immutable by default. `let mut` explicitly permits reassignment.
+`let x = e` always introduces a new binding, even if the name already exists in scope. The new binding may have a different type. Bindings are mutable by default; no `mut` keyword is required.
+
+The initializer is evaluated before the new binding takes effect. If initialization fails, the previous binding remains unchanged.
+
+`x = e` updates an existing binding without changing its identity or static type. The expression must have the binding's type or be implicitly convertible to it. If assignment fails, the existing value remains unchanged.
 
 ```text
-let x = 5
-let mut y = 10
-y = 20       # Valid
-x = 10       # Error: immutable binding
+let x = 5        # New binding: i64
+x = 10           # Updates the same binding
+x = 2.5          # Error: f64 is not implicitly convertible to i64
+let x = x / 2    # New binding: f64, initialized from the previous x (5.0)
+x = 3            # Valid: i64 is promoted to f64 (3.0)
 ```
 
-Lexical scoping and a static type for each binding remain the baseline design. Shadowing, initialization, scope boundaries and compound assignment details are open.
+Lexical scoping and a static type for each binding remain the baseline design. Scope boundaries and compound assignment details are open. Assignment is not yet implemented.
 
 ### 4.2 Data mutation — decided principle, open memory model
 
-An immutable binding does not imply immutable array contents. Safe in-place numerical operations must be convenient.
+Reassigning a binding and mutating the data it refers to are distinct operations. Safe in-place numerical operations must be convenient.
 
 ```text
 let A = [1.0, 2.0, 3.0]
 A[1] = 4.0                  # Permitted, subject to type and memory safety
-A = [5.0, 6.0, 7.0]         # Error: immutable binding
+A = [5.0, 6.0, 7.0]         # Permitted: updates the binding (section 4.1)
 ```
 
 Bounds and type validity must be enforced. Whether `let B = A` shares, copies, moves or otherwise accesses the storage is deliberately deferred. Ownership, borrows, lifetime tracking, aliasing, read-only data, resizing, struct field mutation, argument mutation and safe concurrent writes all remain open. Rust's ownership rules are an implementation/design reference, not an adopted Sora memory model.
@@ -182,7 +187,7 @@ Literal patterns, variable binding and guards are part of the intended syntax. T
 | Boolean | `bool` |
 | Complex | `Complex<T>`, e.g. `Complex<f64>` |
 
-Decimal literals default to `f64` and integer literals to `i64` when no contextual type can be inferred. The bootstrap interpreter currently represents all numbers as `f64`; this is not the final literal semantics. Hardware support for specific types, arbitrary precision, units, machine-sized integers and literal range checking remain open.
+Decimal literals default to `f64` and integer literals to `i64` when no contextual type can be inferred. The interpreter follows these defaults, representing values as `i64` or `f64`. Hardware support for specific types, arbitrary precision, units, machine-sized integers and literal range checking remain open.
 
 ### 7.2 Automatic numerical promotion — decided principle
 
@@ -289,8 +294,8 @@ The following shows the desired feel of Sora. It combines agreed syntax with sti
 fn acceleration(x, k, m) = -k * x / m
 
 fn simulate(x₀, v₀, k, m, Δt, n)
-    let mut x = x₀
-    let mut v = v₀
+    let x = x₀
+    let v = v₀
 
     for i in 1:n
         v += acceleration(x, k, m) * Δt
@@ -403,7 +408,7 @@ Milestones are working demonstrations, not deadlines. The order is an evolving l
 | Stage | Implementation focus | Exit demonstration |
 |---|---|---|
 | 0. Arithmetic interpreter | Lexer, AST, parser, evaluator | Precedence and parentheses work (initial implementation reached); regression tests, unary minus and useful diagnostics remain |
-| 1. Tiny language | Identifiers, `let`/`let mut`, symbol environment, types, persistent session | Define and reference variables; reject invalid reassignment and type errors according to specified promotion rules |
+| 1. Tiny language | Identifiers, `let`, reassignment, symbol environment, types, persistent session | Define and reference variables; reject invalid reassignment and type errors according to specified promotion rules |
 | 2. Control and functions | Scope, call frames, functions, branches, iteration | Factorial or Newton iteration; reject undefined names and wrong arity |
 | 3. Intermediate representation | Instructions, temporaries, basic blocks, reference execution | AST/IR differential tests |
 | 4. Native CPU | LLVM lowering, JIT/AOT, scalar C ABI and linker integration | Same numerical function in REPL and native executable on initial target platforms |
@@ -459,5 +464,7 @@ A complete numerical ecosystem, sophisticated memory safety and production heter
 ## 17. Revision record
 
 Draft 0.2 incorporates December 22–23 decisions and the arithmetic-interpreter milestone. It supersedes draft 0.1's undecided name, brace blocks, `var`, zero-based ordinary array indexing, half-open default range notation, explicit-only numeric conversions and Cranelift-first CPU plan. Earlier move/borrow semantics are retained only as a candidate, not adopted. Multiple dispatch is optional rather than a design requirement. Previously proposed GPU syntax is intentionally not carried forward as settled syntax because its delimiters, indexing and ownership notation conflict with newer choices. Unaffected objectives, experimental questions and roadmap elements are retained above, with provisional items identified.
+
+December 28, 2026: bindings are mutable by default, replacing immutable-by-default bindings and `let mut`. Shadowing, initialization and reassignment semantics are decided (section 4.1). Section 7.1 now reflects the typed interpreter's `i64` and `f64` values.
 
 Update this file whenever the author explicitly agrees to new decisions. Preserve unaffected decisions and distinguish design intentions from features actually implemented. When conversation and specification conflict, identify the conflict; explicit newer decisions supersede older ones.
