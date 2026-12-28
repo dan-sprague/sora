@@ -1,6 +1,6 @@
 ## Sora
 
-Sora is a small, statically typed experimental language designed for writing high-performance scientific libraries that can be easily distributed and consumed from other programming languages.
+Sora is a small, statically typed experimental language for writing high-performance scientific libraries that can be easily distributed and consumed from other programming languages.
 
 Its goal is to combine the mathematical expressiveness and interactivity of Julia with the engineering discipline, static typing, and native binary distribution of Rust, alongside first-class CPU–GPU computing.
 
@@ -20,7 +20,7 @@ Basic mathematics, collections, array operations, reductions, I/O, and testing.
 
 ### Package ecosystem
 
-Linear algebra, differential equations, statistics, automatic differentiation interfaces, optimization, dataframes, plotting, scientific file formats, and Python/R integration.
+Linear algebra, differential equations, statistics, automatic differentiation, optimization, dataframes, plotting, scientific file formats, and Python/R integration.
 
 ### Development priorities
 
@@ -32,9 +32,9 @@ Linear algebra, differential equations, statistics, automatic differentiation in
 6. Modules, interoperability, and distribution.
 7. Scientific package ecosystem.
 
-**Design philosophy:** Scientific software should be as pleasant to develop as it is easy to distribute. Keep the language small, expressive, and powerful enough for domain-specific functionality to live in libraries.
-
 ### Proposed syntax
+
+Implement an orbital simulation in `orbit.sora`:
 
 ```sora
 struct Orbit
@@ -43,12 +43,15 @@ struct Orbit
     v₀: Vector<f64>
 end
 
-fn gravity(r: Vector<f64>, μ: f64) -> Vector<f64> = -μ * r / sum(r .^ 2)^1.5
+fn gravity(r: Vector<f64>, μ: f64) -> Vector<f64>
+    -μ * r / norm(r)^3
+end
 
 fn simulate(o: Orbit, Δt: f64, n: i64)
     let r = o.r₀
     let v = o.v₀
     let path = zeros(n, 2)
+
     for i in 0:(n - 1)
         let a = gravity(r, o.μ)
         r = r + v * Δt + 0.5 * a * Δt^2
@@ -56,14 +59,41 @@ fn simulate(o: Orbit, Δt: f64, n: i64)
         path[i, 0] = r[0]
         path[i, 1] = r[1]
     end
+
     (trajectory = path, energy = 0.5 * sum(v .^ 2) - o.μ / norm(r))
 end
+```
 
+**Explore interactively**
+
+```sora
 let orbit = Orbit(μ = 1.0, r₀ = [1.0, 0.0], v₀ = [0.0, 0.8])
 let result = simulate(orbit, 0.005, 2000)
 
-plot(result.trajectory[:, 0], result.trajectory[:, 1], aspect = 1)
+plot(result.trajectory[:, 0],
+     result.trajectory[:, 1], aspect = 1)
 ```
+
+**Distribute as a native library**
+
+Expose a C-compatible function using the same simulation:
+
+```sora
+export fn orbital_energy(μ: f64, speed: f64, Δt: f64, n: i64) -> f64
+    let orbit = Orbit(μ = μ, r₀ = [1.0, 0.0], v₀ = [0.0, speed])
+    simulate(orbit, Δt, n).energy
+end
+```
+
+Compile to a native shared library:
+
+```bash
+sora build orbit.sora --lib --release
+```
+
+Distribute the resulting library through Python, R, C, or other languages without requiring a Sora installation.
+
+*Syntax and compilation interfaces are hoped for designs.*
 
 ### AI usage statement
 
