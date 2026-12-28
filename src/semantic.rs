@@ -1,4 +1,4 @@
-use crate::ast::{BinaryOp, Expr};
+use crate::ast::{Binary, BinaryOp, Expr};
 use crate::err::SoraError;
 use crate::token::NumericLiteral;
 use crate::typed_ast::{TypedExpr, TypedExprKind};
@@ -9,6 +9,30 @@ pub(crate) enum Conversion {
     Identity,
     Promotion,
     Invalid,
+}
+
+struct BinaryOpSignature {
+    lty: Type,
+    rty: Type,
+    resty: Type,
+}
+
+fn binary_op_signature(op: BinaryOp, left: Type, right: Type) -> BinaryOpSignature {
+    match op {
+        BinaryOp::Add | BinaryOp::Multiply | BinaryOp::Subtract => {
+            let ty = promote(left, right);
+            BinaryOpSignature {
+                lty: ty,
+                rty: ty,
+                resty: ty,
+            }
+        }
+        BinaryOp::Divide => BinaryOpSignature {
+            lty: Type::F64,
+            rty: Type::F64,
+            resty: Type::F64,
+        },
+    }
 }
 
 fn resolve_literal(literal: &NumericLiteral) -> Result<Value, SoraError> {
@@ -36,12 +60,13 @@ fn analyze_binary(op: BinaryOp, left: &Expr, right: &Expr) -> Result<TypedExpr, 
     let left = analyze_expr(left)?;
     let right = analyze_expr(right)?;
 
-    let promotion = promote(left.ty, right.ty);
-    let left = convert(left, promotion)?;
-    let right = convert(right, promotion)?;
+    let signature = binary_op_signature(op, left.ty, right.ty);
+
+    let left = convert(left, signature.lty)?;
+    let right = convert(right, signature.rty)?;
 
     Ok(TypedExpr {
-        ty: promotion,
+        ty: signature.resty,
         kind: TypedExprKind::Binary {
             op: op,
             left: Box::new(left),
@@ -93,13 +118,12 @@ fn analyze_expr(expr: &Expr) -> Result<TypedExpr, SoraError> {
             left: left,
             right: right,
         } => analyze_binary(*op, left, right),
-        _ => todo!(),
+        Expr::Variable(i) => todo!(),
     }
 }
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
 
     fn integer(s: &str) -> NumericLiteral {
@@ -108,6 +132,39 @@ mod tests {
 
     fn decimal(s: &str) -> NumericLiteral {
         NumericLiteral::Decimal(s.to_string())
+    }
+
+    fn binary(op: BinaryOp, left: NumericLiteral, right: NumericLiteral) -> Expr {
+        Expr::Binary {
+            op,
+            left: Box::new(Expr::Number(left)),
+            right: Box::new(Expr::Number(right)),
+        }
+    }
+
+    fn typed_literal(value: Value) -> TypedExpr {
+        TypedExpr {
+            ty: value.ty(),
+            kind: TypedExprKind::Literal(value),
+        }
+    }
+
+    fn typed_binary(op: BinaryOp, ty: Type, left: TypedExpr, right: TypedExpr) -> TypedExpr {
+        TypedExpr {
+            ty,
+            kind: TypedExprKind::Binary {
+                op,
+                left: Box::new(left),
+                right: Box::new(right),
+            },
+        }
+    }
+
+    fn promoted(value: Value) -> TypedExpr {
+        TypedExpr {
+            ty: Type::F64,
+            kind: TypedExprKind::Convert(Box::new(typed_literal(value))),
+        }
     }
 
     #[test]
@@ -154,58 +211,68 @@ mod tests {
         );
     }
 
-    fn binary(op: BinaryOp, left: NumericLiteral, right: NumericLiteral) -> Expr {
-        Expr::Binary {
-            op,
-            left: Box::new(Expr::Number(left)),
-            right: Box::new(Expr::Number(right)),
-        }
-    }
-
-    fn typed_literal(value: Value) -> TypedExpr {
-        TypedExpr {
-            ty: value.ty(),
-            kind: TypedExprKind::Literal(value),
-        }
+    #[test]
+    fn test_integer_addition() {
+        assert_eq!(
+            analyze_expr(&binary(BinaryOp::Add, integer("4"), integer("3"))),
+            Ok(typed_binary(
+                BinaryOp::Add,
+                Type::I64,
+                typed_literal(Value::I64(4)),
+                typed_literal(Value::I64(3)),
+            ))
+        );
     }
 
     #[test]
-    fn test_integer_binary_ops() {
-        for op in [
-            BinaryOp::Add,
-            BinaryOp::Subtract,
-            BinaryOp::Multiply,
-            BinaryOp::Divide,
-        ] {
-            assert_eq!(
-                analyze_expr(&binary(op, integer("4"), integer("3"))),
-                Ok(TypedExpr {
-                    ty: Type::I64,
-                    kind: TypedExprKind::Binary {
-                        op,
-                        left: Box::new(typed_literal(Value::I64(4))),
-                        right: Box::new(typed_literal(Value::I64(3))),
-                    },
-                })
-            );
-        }
+    fn test_integer_subtraction() {
+        assert_eq!(
+            analyze_expr(&binary(BinaryOp::Subtract, integer("4"), integer("3"))),
+            Ok(typed_binary(
+                BinaryOp::Subtract,
+                Type::I64,
+                typed_literal(Value::I64(4)),
+                typed_literal(Value::I64(3)),
+            ))
+        );
+    }
+
+    #[test]
+    fn test_integer_multiplication() {
+        assert_eq!(
+            analyze_expr(&binary(BinaryOp::Multiply, integer("4"), integer("3"))),
+            Ok(typed_binary(
+                BinaryOp::Multiply,
+                Type::I64,
+                typed_literal(Value::I64(4)),
+                typed_literal(Value::I64(3)),
+            ))
+        );
+    }
+
+    #[test]
+    fn test_integer_division_promotes_to_float() {
+        assert_eq!(
+            analyze_expr(&binary(BinaryOp::Divide, integer("4"), integer("3"))),
+            Ok(typed_binary(
+                BinaryOp::Divide,
+                Type::F64,
+                promoted(Value::I64(4)),
+                promoted(Value::I64(3)),
+            ))
+        );
     }
 
     #[test]
     fn test_mixed_addition() {
         assert_eq!(
             analyze_expr(&binary(BinaryOp::Add, decimal("4.0"), integer("3"))),
-            Ok(TypedExpr {
-                ty: Type::F64,
-                kind: TypedExprKind::Binary {
-                    op: BinaryOp::Add,
-                    left: Box::new(typed_literal(Value::F64(4.0))),
-                    right: Box::new(TypedExpr {
-                        ty: Type::F64,
-                        kind: TypedExprKind::Convert(Box::new(typed_literal(Value::I64(3)))),
-                    }),
-                },
-            })
+            Ok(typed_binary(
+                BinaryOp::Add,
+                Type::F64,
+                typed_literal(Value::F64(4.0)),
+                promoted(Value::I64(3)),
+            ))
         );
     }
 }
