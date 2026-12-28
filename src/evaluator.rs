@@ -1,5 +1,6 @@
 use crate::{
     ast::{BinaryOp, Expr, Statement},
+    environment::RuntimeEnv,
     err::SoraError,
     token::NumericLiteral,
     typed_ast::{TypedExpr, TypedExprKind},
@@ -49,12 +50,15 @@ fn evaluate(env: &HashMap<String, f64>, expr: &Expr) -> Result<f64, SoraError> {
     }
 }
 
-pub(crate) fn evaluate_typed(expr: &TypedExpr) -> Result<Value, SoraError> {
+pub(crate) fn evaluate_typed(
+    runtime_env: &RuntimeEnv,
+    expr: &TypedExpr,
+) -> Result<Value, SoraError> {
     match &expr.kind {
         TypedExprKind::Literal(value) => Ok(*value),
         TypedExprKind::Binary { op, left, right } => {
-            let eval_left = evaluate_typed(left)?;
-            let eval_right = evaluate_typed(right)?;
+            let eval_left = evaluate_typed(runtime_env, left)?;
+            let eval_right = evaluate_typed(runtime_env, right)?;
 
             match (op, eval_left, eval_right) {
                 (BinaryOp::Add, Value::I64(a), Value::I64(b)) => a
@@ -84,12 +88,17 @@ pub(crate) fn evaluate_typed(expr: &TypedExpr) -> Result<Value, SoraError> {
             }
         }
         TypedExprKind::Convert(child) => {
-            let value = evaluate_typed(child)?;
+            let value = evaluate_typed(runtime_env, child)?;
             let target = expr.ty;
 
             convert_value(value, target)
         }
-        TypedExprKind::Variable(_) => todo!(),
+        TypedExprKind::Variable(i) => {
+            let res = runtime_env
+                .get_value(*i)
+                .expect("binding ID has no associated runtime value");
+            Ok(res)
+        }
     }
 }
 
