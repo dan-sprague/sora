@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::SoraError;
 use crate::binding::{BindingId, BindingIdGen};
 use crate::types::Type;
 use crate::value::Value;
@@ -51,6 +52,15 @@ impl Session {
         bid
     }
 
+    pub(crate) fn update_binding(&mut self,bid: BindingId,value: &Value) {
+        let ty = self.semantic.types.get(&bid)
+            .ok_or(SoraError::UnknownError)?;
+        assert_eq!(self.semantic.types)
+        let cur = self.runtime.values.get_mut(&bid).expect("Missing binding");
+        *cur = *value;
+
+    }
+
     pub(crate) fn semantic(&self) -> &SemanticEnv {
         &self.semantic
     }
@@ -58,4 +68,5 @@ impl Session {
     pub(crate) fn runtime(&self) -> &RuntimeEnv {
         &self.runtime
     }
+
 }
