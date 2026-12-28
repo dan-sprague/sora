@@ -4,8 +4,6 @@ Sora is a small, statically typed experimental language designed for writing hig
 
 Its goal is to combine the mathematical expressiveness and interactivity of Julia with the engineering discipline, static typing, and native binary distribution of Rust, alongside first-class CPU–GPU computing.
 
-**Sora should be useful even to scientists who never write a line of Sora.**
-
 ### Core language and compiler
 
 - Static type inference, generics, and numerical types.
