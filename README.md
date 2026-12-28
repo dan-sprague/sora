@@ -1,33 +1,38 @@
-## Sora
+## Sora — Scope
 
-What happens if Rust and Julia had a love child?
+Sora is a small, statically typed language for scientific computing, with mathematical syntax, native compilation, first-class CPU–GPU execution, and straightforward library distribution. Attempting to combine the best of Rust and Julia.
 
-Right now just a little exercise in ASTs and writing a calculator, but here is the design vision:
+### Core language and compiler
 
-- Julia-like expressiveness with Rust-like compilation
-- First-class CPU–GPU computing using ordinary functions.
-- Interactive development (REPL) with standalone native compilation.
-- Function-centric design.
-- Static typing with automatic type inference.
-- Effortless distribution of compiled scientific libraries.
-- Mathematical Unicode, broadcasting, and one-based indexing.
-- Numerically aware compiler diagnostics.
-- Rust-quality editor tooling and static analysis.
+- Static type inference, generics, and numerical types.
+- Functions, closures, structs, tuples, and pattern matching.
+- Arrays, broadcasting, and safe memory management.
+- First-class CPU–GPU execution and device-aware memory.
+- Native compilation through LLVM and C interoperability.
+- Modules and package infrastructure.
+- Persistent REPL and Rust-quality diagnostics and editor tooling.
 
-| Capability | Inspiration |
-|---|---|
-| Package loading | R |
-| Interactive exploration | Julia |
-| User-written numerical performance | Julia / Fortran |
-| Data manipulation | R / tidyverse |
-| Memory safety | Rust |
-| Compilation and distribution | Rust |
+### Standard library
 
+Basic mathematics, collections, array operations, reductions, I/O, and testing.
 
-### The Vision
+### Package ecosystem
 
+Linear algebra, differential equations, statistics, automatic differentiation interfaces, optimization, dataframes, plotting, scientific file formats, and Python/R integration.
 
-#### Numerical simulations that read like math, but compile easily
+### Development priorities
+
+1. Typed language fundamentals.
+2. Native compilation.
+3. Arrays and memory management.
+4. CPU–GPU execution.
+5. Generics and higher-order functions.
+6. Modules, interoperability, and distribution.
+7. Scientific package ecosystem.
+
+**Design philosophy:** The development experience and static typing of Rust with mathematically oriented syntax.
+
+### Proposed syntax
 
 ```sora
 struct Orbit
@@ -58,63 +63,7 @@ let result = simulate(orbit, 0.005, 2000)
 plot(result.trajectory[:, 1], result.trajectory[:, 2], aspect = 1)
 ```
 
-#### Tidyverse-like dataframe manipulation
 
-```sora
-let results = read_csv("experiments.csv")
-    |> filter(r -> r.dose > 0)
-    |> mutate(rate = r -> r.count / r.time)
-    |> group_by("treatment")
-    |> summarize(
-        μ = g -> mean(g.rate),
-        σ = g -> std(g.rate),
-        n = g -> nrow(g)
-    )
-    |> arrange("μ")
-```
-
-
-#### Effortless cpu<->gpu compute on ordinary functions
-```sora
-fn escape(z: Complex<f32>, c: Complex<f32>) -> i32
-    let w = z
-    for k in 1:256
-        if abs2(w) > 4.0
-            return k
-        end
-        w = w^2 + c
-    end
-    256
-end
-
-let c = Complex<f32>(-0.8, 0.156)
-let x = linspace(-1.6, 1.6, 1920)
-let y = linspace(-0.9, 0.9, 1080)
-let z = [Complex<f32>(a, b) for b in y, a in x]
-
-let points = move(z, gpu)
-let pixels = map(w -> escape(w, c), points)
-heatmap(move(pixels, cpu))
-```
-
-
-#### Conveniences like named tuples and matching
-```sora
-fn describe(x)
-    let μ = mean(x)
-    let σ = std(x)
-
-    (mean = μ, sd = σ, n = length(x))
-end
-
-fn classify(x)
-    match x
-        0 => "zero"
-        n if n > 0 => "positive"
-        _ => "negative"
-    end
-end
-```
 
 ### AI usage statement
 
