@@ -41,7 +41,7 @@ struct Orbit
     v₀: Vector<f64>
 end
 
-fn gravity(r, μ) = -μ * r / sum(r .^ 2)^1.5
+fn gravity(r: Vector<f64>, μ: f64) -> f64 = -μ * r / sum(r .^ 2)^1.5
 
 fn simulate(o: Orbit, Δt, n)
     let r = o.r₀
