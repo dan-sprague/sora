@@ -1,6 +1,10 @@
-## Sora — Scope
+## Sora
 
-Sora is a small, statically typed experimental language for scientific computing, with mathematical syntax, native compilation, first-class CPU–GPU execution, and straightforward library distribution. Attempting to combine the best of Rust and Julia.
+Sora is a small, statically typed experimental language designed for writing high-performance scientific libraries that can be easily distributed and consumed from other programming languages.
+
+Its goal is to combine the mathematical expressiveness and interactivity of Julia with the engineering discipline, static typing, and native binary distribution of Rust, alongside first-class CPU–GPU computing.
+
+**Sora should be useful even to scientists who never write a line of Sora.**
 
 ### Core language and compiler
 
@@ -30,7 +34,7 @@ Linear algebra, differential equations, statistics, automatic differentiation in
 6. Modules, interoperability, and distribution.
 7. Scientific package ecosystem.
 
-**Design philosophy:** The development experience and static typing of Rust with mathematically oriented syntax.
+**Design philosophy:** Scientific software should be as pleasant to develop as it is easy to distribute. Keep the language small, expressive, and powerful enough for domain-specific functionality to live in libraries.
 
 ### Proposed syntax
 
@@ -41,18 +45,18 @@ struct Orbit
     v₀: Vector<f64>
 end
 
-fn gravity(r: Vector<f64>, μ: f64) -> f64 = -μ * r / sum(r .^ 2)^1.5
+fn gravity(r: Vector<f64>, μ: f64) -> Vector<f64> = -μ * r / sum(r .^ 2)^1.5
 
 fn simulate(o: Orbit, Δt: f64, n: i64)
     let r = o.r₀
     let v = o.v₀
     let path = zeros(n, 2)
-    for i in 1:n
+    for i in 0:(n - 1)
         let a = gravity(r, o.μ)
         r = r + v * Δt + 0.5 * a * Δt^2
         v = v + 0.5 * (a + gravity(r, o.μ)) * Δt
+        path[i, 0] = r[0]
         path[i, 1] = r[1]
-        path[i, 2] = r[2]
     end
     (trajectory = path, energy = 0.5 * sum(v .^ 2) - o.μ / norm(r))
 end
@@ -60,10 +64,8 @@ end
 let orbit = Orbit(μ = 1.0, r₀ = [1.0, 0.0], v₀ = [0.0, 0.8])
 let result = simulate(orbit, 0.005, 2000)
 
-plot(result.trajectory[:, 1], result.trajectory[:, 2], aspect = 1)
+plot(result.trajectory[:, 0], result.trajectory[:, 1], aspect = 1)
 ```
-
-
 
 ### AI usage statement
 

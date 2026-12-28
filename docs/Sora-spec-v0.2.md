@@ -4,9 +4,23 @@
 **Status:** Living design document; early typed interpreter with persistent bindings implemented.  
 **Supersedes:** Scientific language project, draft 0.1 (December 21, 2026), where decisions conflict.
 
+**Sora exists to make high-performance scientific software as pleasant to develop as it is easy to distribute. Numerical libraries written in Sora should be consumable from other languages without requiring their users to learn or install Sora.**
+
 > The language is the artifact. Understanding is the project.
 
 ## 1. Purpose and design principles
+
+Sora is a language for writing scientific libraries, not necessarily a language everyone must adopt to use scientific libraries. A scientist using a Python package powered by Sora, without knowing Sora exists, is a successful outcome.
+
+### Design priorities — decided
+
+1. **Mathematical expressiveness:** make algorithms easy to write and understand.
+2. **Static typing:** provide correctness guarantees and predictable performance.
+3. **Interactive development:** enable rapid scientific experimentation.
+4. **CPU–GPU computing:** support modern computational hardware natively.
+5. **Binary distribution:** deliver scientific software independently of the Sora ecosystem.
+
+### Background and project goals
 
 Sora (formerly Praxis) is a modern scientific programming language inspired by Fortran's numerical orientation, Julia's mathematical expressiveness and interactive environment, and Rust's engineering discipline. Heterogeneous CPU–GPU computation is a first-class design objective.
 
@@ -470,6 +484,6 @@ A complete numerical ecosystem, sophisticated memory safety and production heter
 
 Draft 0.2 incorporates December 22–23 decisions and the arithmetic-interpreter milestone. It supersedes draft 0.1's undecided name, brace blocks, `var`, zero-based ordinary array indexing, half-open default range notation, explicit-only numeric conversions and Cranelift-first CPU plan. Earlier move/borrow semantics are retained only as a candidate, not adopted. Multiple dispatch is optional rather than a design requirement. Previously proposed GPU syntax is intentionally not carried forward as settled syntax because its delimiters, indexing and ownership notation conflict with newer choices. Unaffected objectives, experimental questions and roadmap elements are retained above, with provisional items identified.
 
-December 28, 2026: bindings are mutable by default, replacing immutable-by-default bindings and `let mut`. Shadowing, initialization and reassignment semantics are decided (section 4.1). Section 7.1 now reflects the typed interpreter's `i64` and `f64` values. Reassignment is now implemented, and the implementation checkpoint (section 13) has been updated to match the typed interpreter.
+December 28, 2026: bindings are mutable by default, replacing immutable-by-default bindings and `let mut`. Shadowing, initialization and reassignment semantics are decided (section 4.1). Section 7.1 now reflects the typed interpreter's `i64` and `f64` values. Reassignment is now implemented, and the implementation checkpoint (section 13) has been updated to match the typed interpreter. Section 1 now defines Sora's primary purpose as writing scientific libraries that users of other languages can consume, and adds the design priorities.
 
 Update this file whenever the author explicitly agrees to new decisions. Preserve unaffected decisions and distinguish design intentions from features actually implemented. When conversation and specification conflict, identify the conflict; explicit newer decisions supersede older ones.
