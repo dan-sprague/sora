@@ -1,4 +1,6 @@
 mod ast;
+mod binding;
+mod environment;
 mod err;
 mod evaluator;
 mod interpreter;
@@ -9,6 +11,7 @@ mod token;
 mod typed_ast;
 mod types;
 mod value;
+
 pub use err::SoraError;
 pub use interpreter::interpret;
 pub use types::Type;

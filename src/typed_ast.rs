@@ -1,4 +1,5 @@
 use crate::ast::BinaryOp;
+use crate::binding::BindingId;
 use crate::types::Type;
 use crate::value::Value;
 
@@ -17,4 +18,5 @@ pub(crate) enum TypedExprKind {
         right: Box<TypedExpr>,
     },
     Convert(Box<TypedExpr>),
+    Variable(BindingId),
 }

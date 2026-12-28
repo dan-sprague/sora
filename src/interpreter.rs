@@ -37,41 +37,28 @@ fn interpret_typed(source: &str) -> Result<Value, SoraError> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn test_typed_integer_addition() {
-        assert_eq!(
-            interpret_typed("2 + 3"),
-            Ok(Value::I64(5))
-        );
+        assert_eq!(interpret_typed("2 + 3"), Ok(Value::I64(5)));
     }
 
     #[test]
     fn test_typed_mixed_addition_promotes_to_float() {
-        assert_eq!(
-            interpret_typed("2 + 3.5"),
-            Ok(Value::F64(5.5))
-        );
+        assert_eq!(interpret_typed("2 + 3.5"), Ok(Value::F64(5.5)));
     }
 
     #[test]
     fn test_typed_integer_division_returns_float() {
-        assert_eq!(
-            interpret_typed("5 / 2"),
-            Ok(Value::F64(2.5))
-        );
+        assert_eq!(interpret_typed("5 / 2"), Ok(Value::F64(2.5)));
     }
 
     #[test]
     fn test_typed_nested_expression_promotes_integer_result() {
-        assert_eq!(
-            interpret_typed("(2 + 3) * 4.5"),
-            Ok(Value::F64(22.5))
-        );
+        assert_eq!(interpret_typed("(2 + 3) * 4.5"), Ok(Value::F64(22.5)));
     }
 
     #[test]

@@ -89,6 +89,7 @@ pub(crate) fn evaluate_typed(expr: &TypedExpr) -> Result<Value, SoraError> {
 
             convert_value(value, target)
         }
+        TypedExprKind::Variable(_) => todo!(),
     }
 }
 
