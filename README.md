@@ -47,7 +47,7 @@ fn gravity(r: Vector<f64>, μ: f64) -> Vector<f64>
     -μ * r / norm(r)^3
 end
 
-fn simulate(o: Orbit, Δt: f64, n: i64)
+fn simulate(o: Orbit, Δt: f64, n: i64) -> (trajectory: Matrix<f64>, energy: f64)
     let r = o.r₀
     let v = o.v₀
     let path = zeros(n, 2)
