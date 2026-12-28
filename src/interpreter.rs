@@ -24,6 +24,8 @@ pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, S
             Ok(None)
         }
 
+        Statement::Assignment { .. } => todo!("assignment to an existing binding"),
+
         Statement::Expression(expr) => {
             let typed_expr = analyze_expr(session.semantic(), &expr)?;
             let value = evaluate_typed(session.runtime(), &typed_expr)?;

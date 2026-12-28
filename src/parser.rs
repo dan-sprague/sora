@@ -125,7 +125,24 @@ pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<State
             }
         }
 
-        _ => {
+        Some(Token::Identifier(name))
+            if tokens.get(*pos + 1) == Some(&Token::Operator(Operator::Equals)) =>
+        {
+            *pos += 2;
+            let value = parse_expression(tokens, pos)?;
+            Ok(Statement::Assignment {
+                name: name.clone(),
+                value,
+            })
+        }
+
+        Some(
+            Token::Number(_)
+            | Token::Identifier(_) // identifiers not followed by `=`
+            | Token::Operator(_)
+            | Token::Delimiter(_),
+        )
+        | None => {
             let expr = parse_expression(tokens, pos)?;
             Ok(Statement::Expression(expr))
         }
@@ -165,6 +182,24 @@ mod tests {
                     BinaryOp::Add,
                     integer("2"),
                     binary(BinaryOp::Multiply, integer("3"), integer("4")),
+                ),
+            }
+        );
+        assert_eq!(pos, tokens.len());
+    }
+
+    #[test]
+    fn test_assignment_statement() {
+        let tokens = tokenize("mass = mass + 1").unwrap();
+        let mut pos = 0;
+        assert_eq!(
+            parse_statement(&tokens, &mut pos).unwrap(),
+            Statement::Assignment {
+                name: Identifier("mass".to_string()),
+                value: binary(
+                    BinaryOp::Add,
+                    Expr::Variable(Identifier("mass".to_string())),
+                    integer("1"),
                 ),
             }
         );

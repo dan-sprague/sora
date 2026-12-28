@@ -29,4 +29,5 @@ pub(crate) struct Binary {
 pub(crate) enum Statement {
     Let { name: Identifier, value: Expr },
     Expression(Expr),
+    Assignment { name: Identifier, value: Expr },
 }
