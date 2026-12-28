@@ -1,4 +1,5 @@
 use crate::ast::Statement;
+use crate::environment::SemanticEnv;
 use crate::err::SoraError;
 use crate::evaluator::{evaluate_typed, execute};
 use crate::lexer::tokenize;
@@ -31,7 +32,7 @@ fn interpret_typed(source: &str) -> Result<Value, SoraError> {
     match stmt {
         Statement::Let { .. } => todo!(),
         Statement::Expression(expr) => {
-            let typed_expr = analyze_expr(&expr)?;
+            let typed_expr = analyze_expr(&SemanticEnv::default(), &expr)?;
             evaluate_typed(&typed_expr)
         }
     }

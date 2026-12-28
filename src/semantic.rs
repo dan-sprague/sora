@@ -4,6 +4,7 @@ use crate::token::NumericLiteral;
 use crate::typed_ast::{TypedExpr, TypedExprKind};
 use crate::types::Type;
 use crate::value::Value;
+use crate::environment::SemanticEnv;
 
 pub(crate) enum Conversion {
     Identity,
@@ -56,9 +57,9 @@ fn analyze_literal(literal: &NumericLiteral) -> Result<TypedExpr, SoraError> {
     })
 }
 
-fn analyze_binary(op: BinaryOp, left: &Expr, right: &Expr) -> Result<TypedExpr, SoraError> {
-    let left = analyze_expr(left)?;
-    let right = analyze_expr(right)?;
+fn analyze_binary(semantic_env: &SemanticEnv, op: BinaryOp, left: &Expr, right: &Expr) -> Result<TypedExpr, SoraError> {
+    let left = analyze_expr(semantic_env,left)?;
+    let right = analyze_expr(semantic_env,right)?;
 
     let signature = binary_op_signature(op, left.ty, right.ty);
 
@@ -109,7 +110,7 @@ pub(crate) fn convert(expr: TypedExpr, target: Type) -> Result<TypedExpr, SoraEr
     }
 }
 
-pub(crate) fn analyze_expr(expr: &Expr) -> Result<TypedExpr, SoraError> {
+pub(crate) fn analyze_expr(semantic_env: &SemanticEnv, expr: &Expr) -> Result<TypedExpr, SoraError> {
     match expr {
         Expr::Number(n) => analyze_literal(n),
 
@@ -117,7 +118,7 @@ pub(crate) fn analyze_expr(expr: &Expr) -> Result<TypedExpr, SoraError> {
             op: op,
             left: left,
             right: right,
-        } => analyze_binary(*op, left, right),
+        } => analyze_binary(semantic_env, *op, left, right),
         Expr::Variable(i) => todo!(),
     }
 }
@@ -214,7 +215,7 @@ mod tests {
     #[test]
     fn test_integer_addition() {
         assert_eq!(
-            analyze_expr(&binary(BinaryOp::Add, integer("4"), integer("3"))),
+            analyze_expr(&SemanticEnv::default(), &binary(BinaryOp::Add, integer("4"), integer("3"))),
             Ok(typed_binary(
                 BinaryOp::Add,
                 Type::I64,
@@ -227,7 +228,7 @@ mod tests {
     #[test]
     fn test_integer_subtraction() {
         assert_eq!(
-            analyze_expr(&binary(BinaryOp::Subtract, integer("4"), integer("3"))),
+            analyze_expr(&SemanticEnv::default(), &binary(BinaryOp::Subtract, integer("4"), integer("3"))),
             Ok(typed_binary(
                 BinaryOp::Subtract,
                 Type::I64,
@@ -240,7 +241,7 @@ mod tests {
     #[test]
     fn test_integer_multiplication() {
         assert_eq!(
-            analyze_expr(&binary(BinaryOp::Multiply, integer("4"), integer("3"))),
+            analyze_expr(&SemanticEnv::default(), &binary(BinaryOp::Multiply, integer("4"), integer("3"))),
             Ok(typed_binary(
                 BinaryOp::Multiply,
                 Type::I64,
@@ -253,7 +254,7 @@ mod tests {
     #[test]
     fn test_integer_division_promotes_to_float() {
         assert_eq!(
-            analyze_expr(&binary(BinaryOp::Divide, integer("4"), integer("3"))),
+            analyze_expr(&SemanticEnv::default(), &binary(BinaryOp::Divide, integer("4"), integer("3"))),
             Ok(typed_binary(
                 BinaryOp::Divide,
                 Type::F64,
@@ -266,7 +267,7 @@ mod tests {
     #[test]
     fn test_mixed_addition() {
         assert_eq!(
-            analyze_expr(&binary(BinaryOp::Add, decimal("4.0"), integer("3"))),
+            analyze_expr(&SemanticEnv::default(), &binary(BinaryOp::Add, decimal("4.0"), integer("3"))),
             Ok(typed_binary(
                 BinaryOp::Add,
                 Type::F64,
