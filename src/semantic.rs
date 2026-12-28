@@ -75,7 +75,7 @@ fn analyze_binary(op: BinaryOp, left: &Expr, right: &Expr) -> Result<TypedExpr, 
     })
 }
 
-fn promote(left: Type, right: Type) -> Type {
+pub(crate) fn promote(left: Type, right: Type) -> Type {
     match (left, right) {
         (Type::I64, Type::I64) => Type::I64,
         (Type::I64, Type::F64) => Type::F64,
@@ -93,7 +93,7 @@ pub(crate) fn classify_conversion(from: Type, to: Type) -> Conversion {
     }
 }
 
-fn convert(expr: TypedExpr, target: Type) -> Result<TypedExpr, SoraError> {
+pub(crate) fn convert(expr: TypedExpr, target: Type) -> Result<TypedExpr, SoraError> {
     let from = expr.ty;
     let conversion = classify_conversion(from, target);
     match conversion {
@@ -109,7 +109,7 @@ fn convert(expr: TypedExpr, target: Type) -> Result<TypedExpr, SoraError> {
     }
 }
 
-fn analyze_expr(expr: &Expr) -> Result<TypedExpr, SoraError> {
+pub(crate) fn analyze_expr(expr: &Expr) -> Result<TypedExpr, SoraError> {
     match expr {
         Expr::Number(n) => analyze_literal(n),
 
