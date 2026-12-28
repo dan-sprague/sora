@@ -19,6 +19,14 @@ fn convert_value(value: Value, target: Type) -> Result<Value, SoraError> {
     }
 }
 
+fn integer_overflow(op: BinaryOp, left: i64, right: i64) -> SoraError {
+    SoraError::IntegerOverflow {
+        op: op.symbol(),
+        left,
+        right,
+    }
+}
+
 pub(crate) fn evaluate_typed(
     runtime_env: &RuntimeEnv,
     expr: &TypedExpr,
@@ -33,15 +41,15 @@ pub(crate) fn evaluate_typed(
                 (BinaryOp::Add, Value::I64(a), Value::I64(b)) => a
                     .checked_add(b)
                     .map(Value::I64)
-                    .ok_or(SoraError::IntegerOverflow),
+                    .ok_or_else(|| integer_overflow(*op, a, b)),
                 (BinaryOp::Subtract, Value::I64(a), Value::I64(b)) => a
                     .checked_sub(b)
                     .map(Value::I64)
-                    .ok_or(SoraError::IntegerOverflow),
+                    .ok_or_else(|| integer_overflow(*op, a, b)),
                 (BinaryOp::Multiply, Value::I64(a), Value::I64(b)) => a
                     .checked_mul(b)
                     .map(Value::I64)
-                    .ok_or(SoraError::IntegerOverflow),
+                    .ok_or_else(|| integer_overflow(*op, a, b)),
                 (BinaryOp::Divide, Value::I64(_), Value::I64(_)) => {
                     unreachable!("integer operands in typed division")
                 }

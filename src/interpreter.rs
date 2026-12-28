@@ -4,7 +4,7 @@ use crate::err::SoraError;
 use crate::evaluator::evaluate_typed;
 use crate::lexer::tokenize;
 use crate::parser::parse_statement;
-use crate::semantic::analyze_expr;
+use crate::semantic::{analyze_expr, convert};
 use crate::value::Value;
 
 pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, SoraError> {
@@ -13,7 +13,11 @@ pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, S
     let stmt = parse_statement(&tokens, &mut pos)?;
 
     if pos != tokens.len() {
-        return Err(SoraError::UnexpectedTrailingTokens);
+        // A parsed statement has consumed at least one token.
+        return Err(SoraError::UnexpectedTrailingTokens {
+            after: tokens[pos - 1].to_string(),
+            found: tokens[pos].to_string(),
+        });
     }
 
     match stmt {
@@ -24,8 +28,34 @@ pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, S
             Ok(None)
         }
 
-        Statement::Assignment { .. } => todo!("assignment to an existing binding"),
+        Statement::Assignment { name, value } => {
+            let bid = session.semantic().resolve_name(&name.0).ok_or_else(|| {
+                SoraError::AssignmentToUndefined {
+                    name: name.0.clone(),
+                    similar: session.semantic().similar_name(&name.0),
+                }
+            })?;
+            let target_ty = session
+                .semantic()
+                .get_type(bid)
+                .expect("Compiler error: unable to access type.");
 
+            let typed_expr = analyze_expr(session.semantic(), &value)?;
+
+            let converted_expr = convert(typed_expr, target_ty).map_err(|error| match error {
+                SoraError::InvalidConversion { from, to } => SoraError::AssignmentTypeMismatch {
+                    name: name.0,
+                    declared: to,
+                    found: from,
+                },
+                other => other,
+            })?;
+
+            let value = evaluate_typed(session.runtime(), &converted_expr)?;
+
+            session.update_binding(bid, &value);
+            Ok(None)
+        }
         Statement::Expression(expr) => {
             let typed_expr = analyze_expr(session.semantic(), &expr)?;
             let value = evaluate_typed(session.runtime(), &typed_expr)?;
@@ -37,6 +67,22 @@ pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::Type;
+
+    fn undefined(name: &str) -> SoraError {
+        SoraError::UndefinedVariable {
+            name: name.to_string(),
+            similar: None,
+        }
+    }
+
+    fn overflow(left: i64, right: i64) -> SoraError {
+        SoraError::IntegerOverflow {
+            op: "+",
+            left,
+            right,
+        }
+    }
 
     #[test]
     fn test_typed_integer_addition() {
@@ -84,7 +130,7 @@ mod tests {
     fn test_typed_integer_addition_overflow() {
         assert_eq!(
             interpret(&mut Session::default(), "9223372036854775807 + 1"),
-            Err(SoraError::IntegerOverflow)
+            Err(overflow(i64::MAX, 1))
         );
     }
 
@@ -109,7 +155,7 @@ mod tests {
     fn test_typed_undefined_variable() {
         assert_eq!(
             interpret(&mut Session::default(), "mass * 2"),
-            Err(SoraError::UndefinedVariable("mass".to_string()))
+            Err(undefined("mass"))
         );
     }
 
@@ -119,8 +165,90 @@ mod tests {
         interpret(&mut session, "let x = 5").unwrap();
         assert_eq!(
             interpret(&mut session, "let x = 9223372036854775807 + x"),
-            Err(SoraError::IntegerOverflow)
+            Err(overflow(i64::MAX, 5))
         );
         assert_eq!(interpret(&mut session, "x"), Ok(Some(Value::I64(5))));
+    }
+
+    #[test]
+    fn test_assignment_updates_value() {
+        let mut session = Session::default();
+        interpret(&mut session, "let x = 5").unwrap();
+        assert_eq!(interpret(&mut session, "x = x + 2"), Ok(None));
+        assert_eq!(interpret(&mut session, "x"), Ok(Some(Value::I64(7))));
+    }
+
+    #[test]
+    fn test_assignment_promotes_integer_to_float() {
+        let mut session = Session::default();
+        interpret(&mut session, "let x = 1.5").unwrap();
+        assert_eq!(interpret(&mut session, "x = 2"), Ok(None));
+        assert_eq!(interpret(&mut session, "x"), Ok(Some(Value::F64(2.0))));
+    }
+
+    #[test]
+    fn test_assignment_rejects_float_to_integer() {
+        let mut session = Session::default();
+        interpret(&mut session, "let x = 5").unwrap();
+        // The type decides, not the value: 4 / 2 is a whole number but an f64.
+        for source in ["x = 2.5", "x = 4 / 2"] {
+            assert_eq!(
+                interpret(&mut session, source),
+                Err(SoraError::AssignmentTypeMismatch {
+                    name: "x".to_string(),
+                    declared: Type::I64,
+                    found: Type::F64,
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn test_assignment_to_undefined_variable() {
+        let mut session = Session::default();
+        assert_eq!(
+            interpret(&mut session, "x = 5"),
+            Err(SoraError::AssignmentToUndefined {
+                name: "x".to_string(),
+                similar: None,
+            })
+        );
+        // The failed assignment must not have declared `x`.
+        assert_eq!(interpret(&mut session, "x"), Err(undefined("x")));
+    }
+
+    #[test]
+    fn test_failed_assignment_keeps_original_value() {
+        let mut session = Session::default();
+        interpret(&mut session, "let x = 5").unwrap();
+        // One failure per stage: conversion, name resolution, evaluation.
+        for (source, error) in [
+            (
+                "x = 2.5",
+                SoraError::AssignmentTypeMismatch {
+                    name: "x".to_string(),
+                    declared: Type::I64,
+                    found: Type::F64,
+                },
+            ),
+            ("x = y", undefined("y")),
+            ("x = 9223372036854775807 + x", overflow(i64::MAX, 5)),
+        ] {
+            assert_eq!(interpret(&mut session, source), Err(error));
+            assert_eq!(interpret(&mut session, "x"), Ok(Some(Value::I64(5))));
+        }
+    }
+
+    #[test]
+    fn test_assignment_keeps_binding_id() {
+        let mut session = Session::default();
+        interpret(&mut session, "let x = 1.5").unwrap();
+        let original = session.semantic().resolve_name("x").unwrap();
+
+        assert_eq!(interpret(&mut session, "x = 2"), Ok(None));
+
+        assert_eq!(session.semantic().resolve_name("x"), Some(original));
+        assert_eq!(session.semantic().get_type(original), Some(Type::F64));
+        assert_eq!(session.runtime().get_value(original), Some(Value::F64(2.0)));
     }
 }

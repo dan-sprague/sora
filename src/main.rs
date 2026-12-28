@@ -19,7 +19,7 @@ fn main() {
         match val {
             Ok(Some(value)) => println!("{}", value),
             Ok(None) => (),
-            Err(error) => println!("Error: {:?}", error),
+            Err(error) => println!("Error: {}", error),
         }
     }
 }

@@ -1,7 +1,7 @@
 # Sora — Language specification and development roadmap
 
 **Draft 0.2 · December 23, 2026**  
-**Status:** Living design document; early arithmetic interpreter implemented.  
+**Status:** Living design document; early typed interpreter with persistent bindings implemented.  
 **Supersedes:** Scientific language project, draft 0.1 (December 21, 2026), where decisions conflict.
 
 > The language is the artifact. Understanding is the project.
@@ -71,7 +71,7 @@ let x = x / 2    # New binding: f64, initialized from the previous x (5.0)
 x = 3            # Valid: i64 is promoted to f64 (3.0)
 ```
 
-Lexical scoping and a static type for each binding remain the baseline design. Scope boundaries and compound assignment details are open. Assignment is not yet implemented.
+Lexical scoping and a static type for each binding remain the baseline design. Scope boundaries and compound assignment details are open. The interpreter implements the `let` and reassignment rules above; it has no nested scopes yet.
 
 ### 4.2 Data mutation — decided principle, open memory model
 
@@ -359,27 +359,32 @@ Persistent interactive sessions, incremental compilation and function redefiniti
 
 Distribution roadmap: native object linking via platform toolchains initially; document linker/toolchain prerequisites; define C ABI layout, ownership, errors and array metadata; prototype Python ctypes bindings and later extension/wheel generation. Validate clean target machines separately, including Linux compatibility and macOS deployment targets. Cross-compilation is not assumed. Package manager, module syntax, dependency resolution and runtime size remain open.
 
-## 13. Current implementation checkpoint — December 23, 2026
+## 13. Current implementation checkpoint — December 28, 2026
 
-Implemented by the author in Rust during tutoring:
+Implemented in Rust:
 
-- Lexer producing `Vec<Token>` for numbers, arithmetic operators and parentheses; decimal validation and lexical errors.
-- Recursive `Expr` enum with `Number(f64)` and four boxed binary-operation variants.
-- Recursive evaluator borrowing `&Expr` and returning `f64` without changing the AST.
-- Three parser functions sharing `&[Token]` and `&mut usize`: `parse_primary`, `parse_term`, `parse_expression`.
-- Operator precedence, left associativity and nested parentheses through mutual recursion.
-- Closing-parenthesis validation with `tokens.get`, missing-primary detection and top-level trailing-token validation.
-- A source-to-result example was run successfully: `2.0 + 3.0 * 4.0` returned the correct AST, position 5 and result 14.
+- Lexer producing `Vec<Token>` for numbers, identifiers, `let`, `=`, arithmetic operators and parentheses. Integer and decimal literals are distinct tokens.
+- Parser for three statement forms: `let` declaration, assignment and expression. Operator precedence, left associativity and nested parentheses use mutual recursion.
+- Semantic analysis that resolves names to binding IDs, assigns each expression a static type (`i64` or `f64`) and inserts explicit conversion nodes for `i64` to `f64` promotion.
+- Evaluator operating on the typed expression tree.
+- Persistent session holding names, types and values, used by the REPL. `let` creates a new binding; assignment updates the existing one, preserving its identity and type. A failed declaration or assignment leaves the session's bindings unchanged.
+- Structured errors through `SoraError`, with readable messages and suggested fixes but no source locations.
+- Unit and integration tests, including regression tests for the reassignment rules in section 4.1.
 
 Current grammar (not the complete future language):
 
 ```ebnf
+statement  = "let", identifier, "=", expression
+           | identifier, "=", expression
+           | expression ;
 expression = term, { ("+" | "-"), term } ;
 term       = primary, { ("*" | "/"), primary } ;
-primary    = number | "(", expression, ")" ;
+primary    = number | identifier | "(", expression, ")" ;
 ```
 
-Binary operators only: unary minus, exponentiation, variables and other features are not yet implemented. Error handling currently uses `panic!`; structured errors and source spans remain to be added. The full repository and automated test suite have not been independently inspected. Do not describe this milestone as a native compiler.
+Each interpreter call accepts exactly one statement. The following is current behavior, not settled language design: `/` always produces `f64`, and `i64` overflow in `+`, `-` or `*` is an error.
+
+Unary minus, exponentiation, comments, type annotations, nested scopes, functions and control flow are not yet implemented. Source spans and promotion warnings remain to be added. Do not describe this milestone as a native compiler.
 
 ### Next learning block: automated testing
 
@@ -465,6 +470,6 @@ A complete numerical ecosystem, sophisticated memory safety and production heter
 
 Draft 0.2 incorporates December 22–23 decisions and the arithmetic-interpreter milestone. It supersedes draft 0.1's undecided name, brace blocks, `var`, zero-based ordinary array indexing, half-open default range notation, explicit-only numeric conversions and Cranelift-first CPU plan. Earlier move/borrow semantics are retained only as a candidate, not adopted. Multiple dispatch is optional rather than a design requirement. Previously proposed GPU syntax is intentionally not carried forward as settled syntax because its delimiters, indexing and ownership notation conflict with newer choices. Unaffected objectives, experimental questions and roadmap elements are retained above, with provisional items identified.
 
-December 28, 2026: bindings are mutable by default, replacing immutable-by-default bindings and `let mut`. Shadowing, initialization and reassignment semantics are decided (section 4.1). Section 7.1 now reflects the typed interpreter's `i64` and `f64` values.
+December 28, 2026: bindings are mutable by default, replacing immutable-by-default bindings and `let mut`. Shadowing, initialization and reassignment semantics are decided (section 4.1). Section 7.1 now reflects the typed interpreter's `i64` and `f64` values. Reassignment is now implemented, and the implementation checkpoint (section 13) has been updated to match the typed interpreter.
 
 Update this file whenever the author explicitly agrees to new decisions. Preserve unaffected decisions and distinguish design intentions from features actually implemented. When conversation and specification conflict, identify the conflict; explicit newer decisions supersede older ones.

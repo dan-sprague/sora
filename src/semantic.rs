@@ -41,7 +41,7 @@ fn resolve_literal(literal: &NumericLiteral) -> Result<Value, SoraError> {
         NumericLiteral::Integer(s) => s
             .parse::<i64>()
             .map(Value::I64)
-            .map_err(|_| SoraError::InvalidNumber(s.clone())),
+            .map_err(|_| SoraError::IntegerLiteralOutOfRange(s.clone())),
         NumericLiteral::Decimal(s) => s
             .parse::<f64>()
             .map(Value::F64)
@@ -124,9 +124,13 @@ pub(crate) fn analyze_expr(
 
         Expr::Binary { op, left, right } => analyze_binary(semantic_env, *op, left, right),
         Expr::Variable(i) => {
-            let bid = semantic_env
-                .resolve_name(&i.0)
-                .ok_or_else(|| SoraError::UndefinedVariable(i.0.clone()))?;
+            let bid =
+                semantic_env
+                    .resolve_name(&i.0)
+                    .ok_or_else(|| SoraError::UndefinedVariable {
+                        name: i.0.clone(),
+                        similar: semantic_env.similar_name(&i.0),
+                    })?;
             let ty = semantic_env
                 .get_type(bid)
                 .expect("binding ID has no associated type");
@@ -216,7 +220,9 @@ mod tests {
         );
         assert_eq!(
             resolve_literal(&integer("9223372036854775808")),
-            Err(SoraError::InvalidNumber("9223372036854775808".to_string()))
+            Err(SoraError::IntegerLiteralOutOfRange(
+                "9223372036854775808".to_string()
+            ))
         );
     }
 

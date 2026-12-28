@@ -5,28 +5,18 @@ use std::str::Chars;
 
 fn scan_number(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token, SoraError> {
     let mut number = String::from(first);
+    // Read the whole malformed literal, so that errors can show all of it.
     while let Some(&c) = chars.peek() {
-        match c {
-            c if c.is_ascii_digit() => {
-                number.push(c);
-                chars.next();
-            }
-            '.' => {
-                if number.contains('.') {
-                    return Err(SoraError::InvalidNumber(number.to_string()));
-                }
-
-                number.push(c);
-                chars.next();
-            }
-            _ => break,
+        if c.is_ascii_digit() || c == '.' {
+            number.push(c);
+            chars.next();
+        } else {
+            break;
         }
     }
 
-    if number.ends_with('.') {
-        return Err(SoraError::InvalidNumber(
-            "Decimal numbers must finish with a digit e.g. 5.0".to_string(),
-        ));
+    if number.starts_with('.') || number.ends_with('.') || number.matches('.').count() > 1 {
+        return Err(SoraError::InvalidNumber(number));
     }
 
     match number.contains('.') {
@@ -64,9 +54,6 @@ fn scan_symbol(c: char) -> Result<Token, SoraError> {
         '(' => Ok(Token::Delimiter(Delimiter::LeftParen)),
         ')' => Ok(Token::Delimiter(Delimiter::RightParen)),
 
-        '.' => Err(SoraError::InvalidNumber(
-            "Expected a digit before a decimal".to_string(),
-        )),
         _ => Err(SoraError::UnexpectedCharacter(c)),
     }
 }
@@ -79,6 +66,7 @@ pub(crate) fn tokenize(source: &str) -> Result<Vec<Token>, SoraError> {
         let token = match c {
             c if c.is_whitespace() => continue,
             c if c.is_ascii_digit() => scan_number(c, &mut chars)?,
+            '.' if chars.peek().is_some_and(char::is_ascii_digit) => scan_number(c, &mut chars)?,
             c if c.is_alphabetic() || c == '_' => scan_identifier(c, &mut chars)?,
             _ => scan_symbol(c)?,
         };
@@ -157,9 +145,7 @@ mod tests {
     fn test_leading_decimal() {
         assert_eq!(
             tokenize(".5"),
-            Err(SoraError::InvalidNumber(
-                "Expected a digit before a decimal".to_string()
-            ))
+            Err(SoraError::InvalidNumber(".5".to_string()))
         );
     }
 
@@ -167,9 +153,7 @@ mod tests {
     fn test_trailing_decimal() {
         assert_eq!(
             tokenize("5."),
-            Err(SoraError::InvalidNumber(
-                "Decimal numbers must finish with a digit e.g. 5.0".to_string()
-            ))
+            Err(SoraError::InvalidNumber("5.".to_string()))
         );
     }
 
@@ -177,7 +161,7 @@ mod tests {
     fn test_multiple_decimals() {
         assert_eq!(
             tokenize("1.2.3"),
-            Err(SoraError::InvalidNumber("1.2".to_string()))
+            Err(SoraError::InvalidNumber("1.2.3".to_string()))
         );
     }
 

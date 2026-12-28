@@ -1,3 +1,5 @@
+use std::fmt;
+
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct Identifier(pub(crate) String);
 
@@ -34,4 +36,22 @@ pub(crate) enum Delimiter {
 pub(crate) enum NumericLiteral {
     Integer(String),
     Decimal(String),
+}
+
+/// Displays a token as it is written in source code.
+impl fmt::Display for Token {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Token::Number(NumericLiteral::Integer(s) | NumericLiteral::Decimal(s)) => s,
+            Token::Identifier(Identifier(name)) => name,
+            Token::Keyword(Keyword::Let) => "let",
+            Token::Operator(Operator::Plus) => "+",
+            Token::Operator(Operator::Minus) => "-",
+            Token::Operator(Operator::Star) => "*",
+            Token::Operator(Operator::Slash) => "/",
+            Token::Operator(Operator::Equals) => "=",
+            Token::Delimiter(Delimiter::LeftParen) => "(",
+            Token::Delimiter(Delimiter::RightParen) => ")",
+        })
+    }
 }

@@ -8,6 +8,17 @@ pub(crate) enum BinaryOp {
     Divide,
 }
 
+impl BinaryOp {
+    pub(crate) fn symbol(self) -> &'static str {
+        match self {
+            BinaryOp::Add => "+",
+            BinaryOp::Subtract => "-",
+            BinaryOp::Multiply => "*",
+            BinaryOp::Divide => "/",
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) enum Expr {
     Number(NumericLiteral),

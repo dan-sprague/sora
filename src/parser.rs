@@ -2,6 +2,11 @@ use crate::ast::{BinaryOp, Expr, Statement};
 use crate::err::SoraError;
 use crate::token::{Delimiter, Keyword, Operator, Token};
 
+/// The source text of the token at `pos`, or `None` at the end of the input.
+fn text_at(tokens: &[Token], pos: usize) -> Option<String> {
+    tokens.get(pos).map(Token::to_string)
+}
+
 fn parse_primary(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
     match tokens.get(*pos) {
         Some(Token::Number(n)) => {
@@ -19,7 +24,9 @@ fn parse_primary(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
                     *pos += 1;
                     Ok(())
                 }
-                _ => Err(SoraError::ExpectedClosingParenthesis),
+                _ => Err(SoraError::ExpectedClosingParenthesis {
+                    found: text_at(tokens, *pos),
+                }),
             }?;
 
             Ok(expr)
@@ -30,7 +37,10 @@ fn parse_primary(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError> {
             Ok(Expr::Variable(s.clone()))
         }
 
-        _ => Err(SoraError::ExpectedExpression),
+        _ => Err(SoraError::ExpectedExpression {
+            after: pos.checked_sub(1).and_then(|prev| text_at(tokens, prev)),
+            found: text_at(tokens, *pos),
+        }),
     }
 }
 
@@ -112,7 +122,11 @@ pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<State
                     *pos += 1;
                     s.clone()
                 }
-                _ => return Err(SoraError::ExpectedIdentifier),
+                _ => {
+                    return Err(SoraError::ExpectedIdentifier {
+                        found: text_at(tokens, *pos),
+                    })
+                }
             };
 
             match tokens.get(*pos) {
@@ -121,7 +135,10 @@ pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<State
                     let expr = parse_expression(tokens, pos)?;
                     Ok(Statement::Let { name, value: expr })
                 }
-                _ => Err(SoraError::ExpectedEquals),
+                _ => Err(SoraError::ExpectedEquals {
+                    name: name.0,
+                    found: text_at(tokens, *pos),
+                }),
             }
         }
 
@@ -249,7 +266,7 @@ mod tests {
         let mut pos = 0;
         assert!(matches!(
             parse_statement(&tokenize("let = 5").unwrap(), &mut pos),
-            Err(SoraError::ExpectedIdentifier)
+            Err(SoraError::ExpectedIdentifier { found: Some(f) }) if f == "="
         ));
     }
 
@@ -258,7 +275,7 @@ mod tests {
         let mut pos = 0;
         assert!(matches!(
             parse_statement(&tokenize("let mass 5").unwrap(), &mut pos),
-            Err(SoraError::ExpectedEquals)
+            Err(SoraError::ExpectedEquals { name, found: Some(f) }) if name == "mass" && f == "5"
         ));
     }
 
@@ -267,7 +284,7 @@ mod tests {
         let mut pos = 0;
         assert!(matches!(
             parse_statement(&tokenize("let mass =").unwrap(), &mut pos),
-            Err(SoraError::ExpectedExpression)
+            Err(SoraError::ExpectedExpression { after: Some(a), found: None }) if a == "="
         ));
     }
 }
