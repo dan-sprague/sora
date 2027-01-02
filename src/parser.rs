@@ -111,9 +111,12 @@ fn parse_expression(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError
 
     Ok(left)
 }
-
-pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<Statement, SoraError> {
+pub(crate) fn parse_statement(
+    tokens: &[Token],
+    pos: &mut usize,
+) -> Result<Statement, SoraError> {
     match tokens.get(*pos) {
+        // Variable declaration
         Some(Token::Keyword(Keyword::Let)) => {
             *pos += 1;
 
@@ -142,20 +145,53 @@ pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<State
             }
         }
 
+        // Ordinary assignment
         Some(Token::Identifier(name))
             if tokens.get(*pos + 1) == Some(&Token::Operator(Operator::Equals)) =>
         {
             *pos += 2;
             let value = parse_expression(tokens, pos)?;
+
             Ok(Statement::Assignment {
                 name: name.clone(),
                 value,
             })
         }
 
+        // Compound assignment
+        Some(Token::Identifier(name))
+            if matches!(
+                tokens.get(*pos + 1),
+                Some(Token::Operator(
+                    Operator::PlusEquals
+                    | Operator::MinusEquals
+                    | Operator::StarEquals
+                    | Operator::SlashEquals
+                ))
+            ) =>
+        {
+            let op = match tokens.get(*pos + 1) {
+                Some(Token::Operator(Operator::PlusEquals)) => BinaryOp::Add,
+                Some(Token::Operator(Operator::MinusEquals)) => BinaryOp::Subtract,
+                Some(Token::Operator(Operator::StarEquals)) => BinaryOp::Multiply,
+                Some(Token::Operator(Operator::SlashEquals)) => BinaryOp::Divide,
+                _ => unreachable!(),
+            };
+
+            *pos += 2;
+            let value = parse_expression(tokens, pos)?;
+
+            Ok(Statement::CompoundAssignment {
+                name: name.clone(),
+                op,
+                value,
+            })
+        }
+
+        // Expression fallback
         Some(
             Token::Number(_)
-            | Token::Identifier(_) // identifiers not followed by `=`
+            | Token::Identifier(_)
             | Token::Operator(_)
             | Token::Delimiter(_),
         )

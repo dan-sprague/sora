@@ -38,7 +38,18 @@ pub(crate) struct Binary {
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Statement {
-    Let { name: Identifier, value: Expr },
+    Let {
+        name: Identifier,
+        value: Expr,
+    },
     Expression(Expr),
-    Assignment { name: Identifier, value: Expr },
+    Assignment {
+        name: Identifier,
+        value: Expr,
+    },
+    CompoundAssignment {
+        name: Identifier,
+        op: BinaryOp,
+        value: Expr,
+    },
 }

@@ -61,6 +61,9 @@ pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, S
             let value = evaluate_typed(session.runtime(), &typed_expr)?;
             Ok(Some(value))
         }
+        Statement::CompoundAssignment { .. } => {
+            todo!()
+        }
     }
 }
 
