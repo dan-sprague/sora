@@ -111,10 +111,7 @@ fn parse_expression(tokens: &[Token], pos: &mut usize) -> Result<Expr, SoraError
 
     Ok(left)
 }
-pub(crate) fn parse_statement(
-    tokens: &[Token],
-    pos: &mut usize,
-) -> Result<Statement, SoraError> {
+pub(crate) fn parse_statement(tokens: &[Token], pos: &mut usize) -> Result<Statement, SoraError> {
     match tokens.get(*pos) {
         // Variable declaration
         Some(Token::Keyword(Keyword::Let)) => {
@@ -164,9 +161,9 @@ pub(crate) fn parse_statement(
                 tokens.get(*pos + 1),
                 Some(Token::Operator(
                     Operator::PlusEquals
-                    | Operator::MinusEquals
-                    | Operator::StarEquals
-                    | Operator::SlashEquals
+                        | Operator::MinusEquals
+                        | Operator::StarEquals
+                        | Operator::SlashEquals
                 ))
             ) =>
         {
@@ -190,10 +187,7 @@ pub(crate) fn parse_statement(
 
         // Expression fallback
         Some(
-            Token::Number(_)
-            | Token::Identifier(_)
-            | Token::Operator(_)
-            | Token::Delimiter(_),
+            Token::Number(_) | Token::Identifier(_) | Token::Operator(_) | Token::Delimiter(_),
         )
         | None => {
             let expr = parse_expression(tokens, pos)?;
@@ -304,6 +298,24 @@ mod tests {
             parse_statement(&tokenize("let = 5").unwrap(), &mut pos),
             Err(SoraError::ExpectedIdentifier { found: Some(f) }) if f == "="
         ));
+    }
+    #[test]
+    fn test_compound_assignment() {
+        let tokens = tokenize("x += 2").unwrap();
+        let mut pos = 0;
+
+        let stmt = parse_statement(&tokens, &mut pos).unwrap();
+
+        assert_eq!(
+            stmt,
+            Statement::CompoundAssignment {
+                name: Identifier("x".to_string()),
+                op: BinaryOp::Add,
+                value: Expr::Number(NumericLiteral::Integer("2".to_string())),
+            }
+        );
+
+        assert_eq!(pos, tokens.len());
     }
 
     #[test]

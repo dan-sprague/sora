@@ -1,8 +1,10 @@
 use crate::types::Type;
+use crate::value::Value;
 use std::fmt;
 
 /// `found` fields hold the source text of the offending token, or `None` if
 /// the input ended. `after` fields hold the text of the token before it.
+/// `current` holds the variable's value before the rejected assignment.
 #[derive(Debug, PartialEq, Clone)]
 pub enum SoraError {
     UnexpectedCharacter(char),
@@ -38,6 +40,7 @@ pub enum SoraError {
         name: String,
         declared: Type,
         found: Type,
+        current: Value,
     },
     InvalidConversion {
         from: Type,
@@ -126,6 +129,7 @@ impl SoraError {
                 name,
                 declared,
                 found,
+                ..
             } => format!(
                 "cannot assign a value of type {found} to `{name}`, which has type {declared}"
             ),
@@ -217,6 +221,16 @@ impl SoraError {
             Self::AssignmentToUndefined { name, .. } => {
                 format!("use `let {name} = value` to create a new variable")
             }
+            // Negative numbers cannot be written yet, so only a non-negative
+            // integer is shown as a decimal.
+            Self::AssignmentTypeMismatch {
+                name,
+                found: Type::F64,
+                current: Value::I64(n),
+                ..
+            } if *n >= 0 => format!(
+                "define `{name}` as f64 first with `let {name} = {n}.0`, or use `let {name} = value` to create a new `{name}`"
+            ),
             Self::AssignmentTypeMismatch { name, found, .. } => format!(
                 "a variable keeps its type; use `let {name} = value` to create a new `{name}` of type {found}"
             ),

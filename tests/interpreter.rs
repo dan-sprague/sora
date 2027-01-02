@@ -201,6 +201,7 @@ fn test_failed_initializer_does_not_modify_environment() {
 fn test_error_messages() {
     let mut session = Session::default();
     interpret(&mut session, "let mass = 5").unwrap();
+    interpret(&mut session, "let debt = 0 - 5").unwrap();
 
     for (source, message, help) in [
         ("2 @ 3", "unexpected character `@`", None),
@@ -225,7 +226,8 @@ fn test_error_messages() {
         ("Mass = 2", "cannot assign to `Mass` because it is not defined", Some("did you mean `mass`?")),
         ("velocity", "variable `velocity` is not defined", Some("define it first with `let velocity = value`")),
         ("v = 2", "cannot assign to `v` because it is not defined", Some("use `let v = value` to create a new variable")),
-        ("mass = 2.5", "cannot assign a value of type f64 to `mass`, which has type i64", Some("a variable keeps its type; use `let mass = value` to create a new `mass` of type f64")),
+        ("mass = 2.5", "cannot assign a value of type f64 to `mass`, which has type i64", Some("define `mass` as f64 first with `let mass = 5.0`, or use `let mass = value` to create a new `mass`")),
+        ("debt = 2.5", "cannot assign a value of type f64 to `debt`, which has type i64", Some("a variable keeps its type; use `let debt = value` to create a new `debt` of type f64")),
         ("9223372036854775807 + mass", "integer overflow: the result of `9223372036854775807 + 5` does not fit in i64", Some("make one operand a decimal, e.g. `2.0` instead of `2`, to calculate with approximate f64 values")),
     ] {
         let expected = match help {

@@ -1,3 +1,4 @@
+use crate::ast::Expr;
 use crate::ast::Statement;
 use crate::environment::Session;
 use crate::err::SoraError;
@@ -5,7 +6,47 @@ use crate::evaluator::evaluate_typed;
 use crate::lexer::tokenize;
 use crate::parser::parse_statement;
 use crate::semantic::{analyze_expr, convert};
+use crate::token::Identifier;
 use crate::value::Value;
+
+fn execute_assignment(
+    session: &mut Session,
+    name: Identifier,
+    value: Expr,
+) -> Result<Option<Value>, SoraError> {
+    let bid = session.semantic().resolve_name(&name.0).ok_or_else(|| {
+        SoraError::AssignmentToUndefined {
+            name: name.0.clone(),
+            similar: session.semantic().similar_name(&name.0),
+        }
+    })?;
+    let target_ty = session
+        .semantic()
+        .get_type(bid)
+        .expect("Compiler error: unable to access type.");
+
+    let typed_expr = analyze_expr(session.semantic(), &value)?;
+
+    let current = session
+        .runtime()
+        .get_value(bid)
+        .expect("Compiler error: unable to access value.");
+
+    let converted_expr = convert(typed_expr, target_ty).map_err(|error| match error {
+        SoraError::InvalidConversion { from, to } => SoraError::AssignmentTypeMismatch {
+            name: name.0,
+            declared: to,
+            found: from,
+            current,
+        },
+        other => other,
+    })?;
+
+    let value = evaluate_typed(session.runtime(), &converted_expr)?;
+
+    session.update_binding(bid, &value);
+    Ok(None)
+}
 
 pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, SoraError> {
     let mut pos = 0;
@@ -28,41 +69,19 @@ pub fn interpret(session: &mut Session, source: &str) -> Result<Option<Value>, S
             Ok(None)
         }
 
-        Statement::Assignment { name, value } => {
-            let bid = session.semantic().resolve_name(&name.0).ok_or_else(|| {
-                SoraError::AssignmentToUndefined {
-                    name: name.0.clone(),
-                    similar: session.semantic().similar_name(&name.0),
-                }
-            })?;
-            let target_ty = session
-                .semantic()
-                .get_type(bid)
-                .expect("Compiler error: unable to access type.");
-
-            let typed_expr = analyze_expr(session.semantic(), &value)?;
-
-            let converted_expr = convert(typed_expr, target_ty).map_err(|error| match error {
-                SoraError::InvalidConversion { from, to } => SoraError::AssignmentTypeMismatch {
-                    name: name.0,
-                    declared: to,
-                    found: from,
-                },
-                other => other,
-            })?;
-
-            let value = evaluate_typed(session.runtime(), &converted_expr)?;
-
-            session.update_binding(bid, &value);
-            Ok(None)
-        }
+        Statement::Assignment { name, value } => execute_assignment(session, name, value),
         Statement::Expression(expr) => {
             let typed_expr = analyze_expr(session.semantic(), &expr)?;
             let value = evaluate_typed(session.runtime(), &typed_expr)?;
             Ok(Some(value))
         }
-        Statement::CompoundAssignment { .. } => {
-            todo!()
+        Statement::CompoundAssignment { name, op, value } => {
+            let expr = Expr::Binary {
+                op,
+                left: Box::new(Expr::Variable(name.clone())),
+                right: Box::new(value),
+            };
+            execute_assignment(session, name, expr)
         }
     }
 }
@@ -201,6 +220,7 @@ mod tests {
                     name: "x".to_string(),
                     declared: Type::I64,
                     found: Type::F64,
+                    current: Value::I64(5),
                 })
             );
         }
@@ -232,6 +252,7 @@ mod tests {
                     name: "x".to_string(),
                     declared: Type::I64,
                     found: Type::F64,
+                    current: Value::I64(5),
                 },
             ),
             ("x = y", undefined("y")),
