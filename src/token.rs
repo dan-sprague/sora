@@ -24,6 +24,10 @@ pub(crate) enum Operator {
     Star,
     Slash,
     Equals,
+    PlusEquals,
+    MinusEquals,
+    StarEquals,
+    SlashEquals,
 }
 
 #[derive(Debug, PartialEq)]
@@ -50,6 +54,10 @@ impl fmt::Display for Token {
             Token::Operator(Operator::Star) => "*",
             Token::Operator(Operator::Slash) => "/",
             Token::Operator(Operator::Equals) => "=",
+            Token::Operator(Operator::PlusEquals) => "+=",
+            Token::Operator(Operator::MinusEquals) => "-=",
+            Token::Operator(Operator::StarEquals) => "*=",
+            Token::Operator(Operator::SlashEquals) => "/=",
             Token::Delimiter(Delimiter::LeftParen) => "(",
             Token::Delimiter(Delimiter::RightParen) => ")",
         })

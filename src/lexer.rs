@@ -43,12 +43,36 @@ fn scan_identifier(first: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token
     }
 }
 
-fn scan_symbol(c: char) -> Result<Token, SoraError> {
+fn scan_symbol(c: char, chars: &mut Peekable<Chars<'_>>) -> Result<Token, SoraError> {
     match c {
-        '+' => Ok(Token::Operator(Operator::Plus)),
-        '-' => Ok(Token::Operator(Operator::Minus)),
-        '*' => Ok(Token::Operator(Operator::Star)),
-        '/' => Ok(Token::Operator(Operator::Slash)),
+        '+' => {
+            if chars.next_if_eq(&'=').is_some() {
+                Ok(Token::Operator(Operator::PlusEquals))
+            } else {
+                Ok(Token::Operator(Operator::Plus))
+            }
+        }
+        '-' => {
+            if chars.next_if_eq(&'=').is_some() {
+                Ok(Token::Operator(Operator::MinusEquals))
+            } else {
+                Ok(Token::Operator(Operator::Minus))
+            }
+        }
+        '*' => {
+            if chars.next_if_eq(&'=').is_some() {
+                Ok(Token::Operator(Operator::StarEquals))
+            } else {
+                Ok(Token::Operator(Operator::Star))
+            }
+        }
+        '/' => {
+            if chars.next_if_eq(&'=').is_some() {
+                Ok(Token::Operator(Operator::SlashEquals))
+            } else {
+                Ok(Token::Operator(Operator::Slash))
+            }
+        }
         '=' => Ok(Token::Operator(Operator::Equals)),
 
         '(' => Ok(Token::Delimiter(Delimiter::LeftParen)),
@@ -68,7 +92,7 @@ pub(crate) fn tokenize(source: &str) -> Result<Vec<Token>, SoraError> {
             c if c.is_ascii_digit() => scan_number(c, &mut chars)?,
             '.' if chars.peek().is_some_and(char::is_ascii_digit) => scan_number(c, &mut chars)?,
             c if c.is_alphabetic() || c == '_' => scan_identifier(c, &mut chars)?,
-            _ => scan_symbol(c)?,
+            _ => scan_symbol(c, &mut chars)?,
         };
 
         tokens.push(token);
@@ -124,6 +148,23 @@ mod tests {
                 Token::Identifier(Identifier("mass".to_string())),
                 Token::Operator(Operator::Plus),
                 Token::Number(NumericLiteral::Integer("2".to_string())),
+            ])
+        );
+    }
+
+    #[test]
+    fn test_compound_assignment_operators() {
+        assert_eq!(
+            tokenize("+ += - -= * *= / /="),
+            Ok(vec![
+                Token::Operator(Operator::Plus),
+                Token::Operator(Operator::PlusEquals),
+                Token::Operator(Operator::Minus),
+                Token::Operator(Operator::MinusEquals),
+                Token::Operator(Operator::Star),
+                Token::Operator(Operator::StarEquals),
+                Token::Operator(Operator::Slash),
+                Token::Operator(Operator::SlashEquals),
             ])
         );
     }
